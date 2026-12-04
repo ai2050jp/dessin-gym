@@ -1,0 +1,2608 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>デッサンジム</title>
+<style>
+:root{--bg:#f6f4ef;--panel:#fffdf8;--ink:#222;--muted:#7a756b;--line:#dcd6c8;--accent:#e2553f;--good:#2f8f5b;--target:#2f6fdf;--fill:rgba(47,111,223,.08);--gold:#d99a00;--cheek:rgba(255,110,150,.35);--draft:#9fc4ee}
+.tipTag{display:inline-block;background:var(--gold);color:#fff;border-radius:6px;padding:0 8px;font-size:12.5px;font-weight:800;margin-right:8px}
+#draftBtn.nudge{animation:nudge 1.6s ease-out}
+@keyframes nudge{0%,40%,80%{box-shadow:0 0 0 0 rgba(217,154,0,.7)}20%,60%{box-shadow:0 0 0 8px rgba(217,154,0,0);transform:scale(1.08)}100%{box-shadow:none;transform:none}}
+#draftBtn.on{background:var(--draft);border-color:var(--draft);color:#123;font-weight:700}
+/* ペンの切り替え：2つ並べて、下書きペンがあることが見て分かるようにする */
+#penSeg{display:inline-flex;position:relative}
+#penSeg>button{border-radius:0;margin:0}
+#penSeg>#penInk{border-radius:8px 0 0 8px;border-right:0}
+#penSeg>#draftBtn{border-radius:0;border-right:0}
+#penSeg>#eraseBtn{border-radius:0 8px 8px 0}
+#eraseBtn.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+#penInk.on{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
+#penTip{position:absolute;top:calc(100% + 10px);right:0;width:250px;background:var(--panel);border:2px solid var(--draft);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.6;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.15);color:var(--ink)}
+#penTip:before{content:"";position:absolute;top:-9px;right:44px;border:8px solid transparent;border-top:0;border-bottom-color:var(--draft)}
+#penTip button{display:block;margin:6px 0 0 auto;padding:2px 14px;font-size:13px}
+@media (prefers-color-scheme: dark){:root{--bg:#1b1b1d;--panel:#26262a;--ink:#eee;--muted:#9a9a9f;--line:#3a3a40;--accent:#ff7a63;--good:#5cc98b;--target:#6aa0ff;--fill:rgba(106,160,255,.10);--gold:#f2c14e;--cheek:rgba(255,130,170,.3);--draft:#4f74a3}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+body{display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0 6px 0 0}
+label{font-size:14px;color:var(--muted)}
+select,button{font:inherit;font-size:15px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);touch-action:manipulation}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;min-width:96px;transition:transform .08s}
+button.primary:active{transform:scale(.94)}
+.right{margin-left:auto;display:flex;gap:10px;align-items:center}
+.best{font-size:14px;color:var(--muted)}
+.lvchip{font-size:13px;font-weight:800;color:#fff;background:var(--gold);border-radius:999px;padding:2px 10px}
+.lvchip:empty{display:none}
+#prog{display:flex;gap:5px;padding:0 16px 2px}
+#prog i{flex:1;height:10px;border-radius:5px;background:var(--line);transition:background .3s}
+#prog i.cur{box-shadow:inset 0 0 0 2px var(--accent)}
+#prog i.rS{background:var(--gold)} #prog i.rA{background:var(--good)} #prog i.rB{background:var(--target)} #prog i.rC{background:var(--muted)} #prog i.rX{background:var(--accent);opacity:.5}
+#prog i.pop{animation:segpop .45s}
+@keyframes segpop{40%{transform:scaleY(2)}}
+#hud{display:flex;align-items:center;gap:12px;padding:8px 16px 6px;font-size:15px;flex:none}
+#hud #stageName{white-space:nowrap}
+#round{min-width:4.5em}
+#comboHud{min-width:5.5em;font-weight:800;color:var(--accent)}
+#timerWrap{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+#timerBar{height:100%;width:0;background:var(--accent)}
+#stage{flex:1;display:flex;gap:16px;justify-content:center;align-items:center;padding:4px 16px;min-height:0;overflow:hidden}
+.panel{display:flex;flex-direction:column;align-items:center;gap:4px}
+.cap{font-size:16px;color:var(--muted);height:24px;line-height:24px;white-space:nowrap}
+.cwrap{position:relative}
+/* 枠は描かない：枠からの距離を手がかりにせず、四角そのものの比率と大きさを見て描くため */
+#stage canvas{background:transparent;touch-action:none;display:block}
+/* 描く側だけ枠を出す（描ける範囲が分かるように）。お手本側は枠なし＋位置が毎回変わるので、枠を手がかりに写すことはできない */
+#stage #draw{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+/* 「紙に合わせて描く」では、紙そのものを枠として描くので、外側の枠は消す */
+body.scale #stage #draw{background:transparent;border-color:transparent}
+body.warm #stage .panel:first-child,body.solo #stage .panel:first-child{display:none}
+.stamp{position:absolute;display:flex;align-items:center;justify-content:center;border:.09em solid currentColor;border-radius:50%;font-weight:900;line-height:1;opacity:0;pointer-events:none}
+.stamp.show{animation:stamp .38s cubic-bezier(.2,1.5,.4,1) forwards}
+@keyframes stamp{0%{opacity:0;transform:scale(2.8) rotate(-35deg)}55%{opacity:1}100%{opacity:.9;transform:scale(1) rotate(-12deg)}}
+#stamp{right:7%;top:7%;width:1.9em;height:1.9em}
+#comboPop{position:absolute;left:6%;top:6%;font-weight:900;color:var(--accent);opacity:0;pointer-events:none;white-space:nowrap}
+#comboPop.show{animation:combo 1s ease-out forwards}
+@keyframes combo{0%{opacity:0;transform:scale(.4)}20%{opacity:1;transform:scale(1.25)}35%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+.shake{animation:shake .4s}
+@keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+#info{position:relative;height:96px;box-sizing:border-box;flex:none;padding:4px 16px 6px;display:flex;align-items:center;justify-content:center;gap:18px;text-align:left}
+#big{font-size:40px;font-weight:800;min-width:2.4em;text-align:right;font-variant-numeric:tabular-nums}
+#big .rank{font-size:24px;margin-left:4px}
+#detail{font-size:16.5px;line-height:1.6}
+/* やること・採点の説明・ヒントは、どれもお手本のすぐ上の同じ場所に出す。高さは固定（文字の量で高さが変わると、描く場所の大きさの計算がずれて下の文字が切れた） */
+.tmain{display:block;font-size:24px;font-weight:800;text-align:center;line-height:1.35}
+.tsub{display:block;font-size:17px;font-weight:400;color:var(--muted);text-align:center;line-height:1.35}
+#detail.in{animation:fadein .3s}
+@keyframes fadein{from{opacity:0;transform:translateY(4px)}}
+.ok{color:var(--good);font-weight:700}
+.ng{color:var(--accent);font-weight:700}
+.xpf{position:absolute;font-weight:800;color:var(--gold);pointer-events:none;animation:floatUp 1.1s ease-out forwards}
+@keyframes floatUp{0%{opacity:0;transform:translateY(8px)}20%{opacity:1}100%{opacity:0;transform:translateY(-30px)}}
+#summary{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+#summary .card{background:var(--panel);border-radius:16px;padding:20px 24px;max-width:460px;width:100%;line-height:1.7;position:relative}
+#summary .card.pop{animation:cardIn .4s cubic-bezier(.2,1.4,.4,1)}
+@keyframes cardIn{from{opacity:0;transform:scale(.8) translateY(20px)}}
+.sumTop{display:flex;align-items:center;gap:12px}
+#mascot{flex:none;color:var(--ink)}
+#mascot.jump{animation:jump .6s}
+@keyframes jump{30%{transform:translateY(-14px) rotate(-6deg)}60%{transform:translateY(0) rotate(4deg)}}
+.bubble{background:var(--bg);border-radius:12px;padding:8px 12px;font-size:15px;position:relative}
+.bubble:before{content:"";position:absolute;left:-8px;top:50%;margin-top:-6px;border:6px solid transparent;border-right-color:var(--bg);border-left:0}
+.sumScoreRow{display:flex;align-items:center;gap:18px;margin:8px 0 4px;position:relative;min-height:70px}
+#sumScore{font-size:48px;font-weight:800;font-variant-numeric:tabular-nums}
+#sumScore small{font-size:20px}
+#sumStamp{position:static;width:1.9em;height:1.9em;font-size:34px}
+.xpRow{display:flex;align-items:center;gap:10px;font-size:14px}
+#lvLabel{font-weight:800;color:var(--gold);min-width:3.2em}
+.xpBar{flex:1;height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+#xpFill{height:100%;width:0;background:var(--gold);border-radius:6px}
+#xpText{color:var(--muted);min-width:6.5em;text-align:right;font-variant-numeric:tabular-nums}
+#xpGain{font-size:14px;color:var(--muted);min-height:1.6em}
+#lvUp{font-size:22px;font-weight:900;color:var(--gold);text-align:center;height:0;overflow:visible;opacity:0}
+#lvUp.show{height:auto;animation:lvup .6s cubic-bezier(.2,1.6,.4,1) forwards}
+@keyframes lvup{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:scale(1)}}
+#summary ul{padding-left:1.2em;margin:8px 0 14px}
+#summary .row{display:flex;gap:10px;justify-content:flex-end}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
+#toast{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);background:var(--panel);border:2px solid var(--good);color:var(--ink);font-size:22px;font-weight:800;padding:16px 26px;border-radius:16px;opacity:0;pointer-events:none;z-index:30;white-space:nowrap}
+#toast{text-align:center;line-height:1.4}
+#toast small{font-size:14px;font-weight:700;color:var(--muted)}
+#toast.show{animation:toast 1.7s ease-out forwards}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,-40%) scale(.8)}15%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
+/* 形・モードなどの設定は、ステージが決める。選択欄は設定の入れ物として残し、画面には出さない */
+.cfg{display:none !important}
+#stageName{font-weight:700;font-size:15px}
+/* ステージ一覧 */
+#home{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;align-items:center;padding:20px 16px 28px;z-index:9;overflow:auto;-webkit-overflow-scrolling:touch}
+#home .inner{width:100%;max-width:860px}
+#home h2{font-size:24px;margin:4px 0 2px}
+#home .lead{color:var(--muted);font-size:14px;margin:0 0 14px}
+#home .top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#todayXP{font-weight:800;color:var(--gold);font-size:15px}
+#stages{margin:8px 0 18px}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+#home h3.chap{font-size:15px;margin:18px 0 8px;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:4px}
+#home h3.chap:first-child{margin-top:4px}
+.stg{display:block;text-align:left;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--panel);min-height:112px;line-height:1.45;position:relative}
+.stg:not(:disabled):active{transform:scale(.97)}
+.stg .no{font-size:12px;color:var(--muted);font-weight:700}
+.stg .nm{font-size:17px;font-weight:800;display:block}
+.stg .sub{font-size:12.5px;color:var(--muted);display:block;min-height:1.4em}
+.stg .st{font-size:18px;color:var(--gold);letter-spacing:2px}
+.stg .bs{font-size:12.5px;color:var(--muted);margin-left:6px}
+.stg.cleared{border-color:var(--good)}
+.stg.next{border-color:var(--accent);box-shadow:0 0 0 3px rgba(226,85,63,.15)}
+.stg:disabled{opacity:.45}
+.stg .lock{font-size:12.5px;color:var(--muted)}
+#home .extra{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+#home .extra label{display:flex;gap:6px;align-items:center;font-size:13px}
+#stars{font-size:30px;color:var(--gold);letter-spacing:4px;line-height:1.2}
+#unlockMsg{font-weight:800;min-height:1.6em}
+#unlockMsg.show{animation:lvup .6s cubic-bezier(.2,1.6,.4,1)}
+/* 動くお手本：コツを、線が引かれていく様子で見せる */
+#demo{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+#demo .card{background:var(--panel);border-radius:16px;padding:16px 18px;width:100%;max-width:780px}
+#demo h3{margin:0 0 8px;font-size:18px}
+#demoC{display:block;width:100%;height:auto;border-radius:10px;background:var(--bg)}
+#demoCap{min-height:3.2em;font-size:16px;font-weight:700;line-height:1.5;margin:10px 2px 6px}
+#demo .row{display:flex;gap:10px;justify-content:flex-end}
+.demoBtn{margin-left:8px;padding:3px 12px;font-size:13.5px;font-weight:700;border-color:var(--gold);color:var(--gold);background:transparent;white-space:nowrap}
+#home h3{font-size:16px;margin:20px 0 8px}
+#demoList{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+</head>
+<body>
+<!-- 形・モードなどの設定の入れ物（ステージが値を決める。画面には出さない） -->
+<div id="cfgStore" style="display:none">
+  <label id="shapeLab" class="cfg">形
+    <select id="shape">
+      <option value="rect">四角</option>
+      <option value="trect">傾いた四角</option>
+      <option value="circle">円</option>
+      <option value="ellipse">楕円</option>
+      <option value="line">斜めの線</option>
+      <option value="tri">三角</option>
+      <option value="len">線の長さ</option>
+      <option value="div">等分</option>
+      <option value="ang">角度</option>
+      <option value="dia">ひし形</option>
+      <option value="trap">台形</option>
+      <option value="para">平行四辺形</option>
+      <option value="gtri">自由な三角</option>
+    </select>
+  </label>
+  <label class="cfg">モード
+    <select id="mode">
+      <option value="look">見ながら描く</option>
+      <option value="memory">2秒見て記憶で描く</option>
+      <option value="scale">紙に合わせて描く（拡大・縮小）</option>
+      <option value="warm">ウォーミングアップ（なぞる）</option>
+      <option value="trace">なぞり（採点あり）</option>
+    </select>
+  </label>
+  <label id="moveLab" class="cfg">お手本
+    <select id="move">
+      <option value="0">止まっている</option>
+      <option value="1">上下に動く</option>
+    </select>
+  </label>
+  <label id="hintLab" class="cfg">手がかり
+    <select id="hint">
+      <option value="marks">端に印（やさしい）</option>
+      <option value="none">なし（むずかしい）</option>
+    </select>
+  </label>
+  <label id="guideLab" class="cfg">補助線
+    <select id="guide">
+      <option value="4">マス目（やさしい）</option>
+      <option value="2">十字（ふつう）</option>
+      <option value="0">なし（むずかしい）</option>
+    </select>
+  </label>
+  <span class="lvchip" id="lv"></span><span class="best" id="best"></span>
+</div>
+<!-- 遊んでいる間の上の行は1本だけ：描く場所を広く取るため、音や制限時間の設定はステージ一覧に置く -->
+<div id="hud">
+  <button id="homeBtn">ステージ一覧</button>
+  <span id="stageName"></span>
+  <span id="round">0 / 10</span>
+  <span id="comboHud"></span>
+  <div id="timerWrap"><div id="timerBar"></div></div>
+  <span id="penSeg" style="display:none"><button id="penInk" class="on">本番ペン</button><button id="draftBtn">下書きペン</button><button id="eraseBtn">消しゴム</button><span id="penTip">下書きペンの線は<b>採点されません</b>。長さや形を探るのに使えます。<button id="penTipOk">OK</button></span></span>
+  <button id="undo" style="display:none">1本戻す</button>
+  <button class="primary" id="act">スタート</button>
+</div>
+<div id="prog"></div>
+<div id="info"><div id="big"></div><div id="detail"></div></div>
+<div id="stage">
+  <div class="panel"><canvas id="ref"></canvas><div class="cap" id="capRef">お手本</div></div>
+  <div class="panel"><div class="cwrap" id="cwrap"><canvas id="draw"></canvas><div class="stamp" id="stamp"></div><div id="comboPop"></div></div><div class="cap" id="capDraw">ここに同じ形を描く（同じ大きさで）</div></div>
+</div>
+
+<div id="summary"><div class="card">
+  <div class="sumTop">
+    <svg id="mascot" viewBox="0 0 80 80" width="76" height="76" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+        <rect x="10" y="13" width="60" height="58" rx="10" fill="var(--panel)"/>
+        <line x1="25" y1="6" x2="25" y2="20"/><line x1="40" y1="6" x2="40" y2="20"/><line x1="55" y1="6" x2="55" y2="20"/>
+        <path id="mouth" d="M29 49 Q40 61 51 49"/>
+      </g>
+      <circle cx="30" cy="38" r="4" fill="currentColor"/><circle cx="50" cy="38" r="4" fill="currentColor"/>
+      <circle cx="21" cy="48" r="4.5" fill="var(--cheek)"/><circle cx="59" cy="48" r="4.5" fill="var(--cheek)"/>
+    </svg>
+    <div class="bubble" id="say"></div>
+  </div>
+  <div class="sumScoreRow"><div id="sumScore"></div><div class="stamp" id="sumStamp"></div></div>
+  <div id="stars"></div>
+  <div id="unlockMsg"></div>
+  <div id="xpGain"></div>
+  <ul id="sumList"></ul>
+  <div class="row"><button id="toHome">ステージ一覧</button><button id="again">もう一度</button><button class="primary" id="nextStage" style="display:none">次のステージへ</button></div>
+</div></div>
+
+<div id="home"><div class="inner">
+  <div class="top">
+    <div><h2>ステージ</h2><p class="lead" id="homeLead"></p></div>
+    <div id="todayXP"></div>
+  </div>
+  <div id="stages"></div>
+  <h3>設定</h3>
+  <div class="extra" id="settings">
+  <label>制限時間
+    <select id="time">
+      <option value="3">3秒</option>
+      <option value="5">5秒</option>
+      <option value="10">10秒</option>
+      <option value="0" selected>なし</option>
+    </select>
+  </label>
+  <label>描く音
+    <select id="pen">
+      <option value="soft">えんぴつ（やわらか）</option>
+      <option value="rough">えんぴつ（ざらざら）</option>
+      <option value="marker">マーカー</option>
+      <option value="chalk">チョーク</option>
+      <option value="off">なし</option>
+    </select>
+  </label>
+    <button id="voice" title="コンボのかけ声">声：ON</button>
+    <button id="snd" title="効果音">音：ON</button>
+  </div>
+  <div class="extra">
+    <label><input type="checkbox" id="unlockAll"> テスト用：すべてのステージを開く</label>
+  </div>
+  <h3>描き方のコツ（動くお手本）</h3>
+  <div id="demoList"></div>
+</div></div>
+
+<div id="demo"><div class="card">
+  <h3 id="demoTitle"></h3>
+  <canvas id="demoC"></canvas>
+  <div id="demoCap"></div>
+  <div class="row"><button id="demoReplay">もう一度見る</button><button class="primary" id="demoClose">閉じる</button></div>
+</div></div>
+<div id="toast"></div>
+<canvas id="fx"></canvas>
+
+<script>
+const $ = id => document.getElementById(id);
+const refC = $('ref'), drawC = $('draw');
+const rctx = refC.getContext('2d'), dctx = drawC.getContext('2d');
+let ROUNDS = 10;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let S = 300, dpr = 1;
+let state = 'idle'; // idle | preview | drawing | result | summary
+let mode = 'look', limit = 5, round = 0, target = null, strokes = [], cur = null, results = [], raf = 0, penSeen = false, last = null;
+let combo = 0, maxCombo = 0, sessionXP = 0, seq = 0, ovK = 1;
+
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const rand = (a, b) => a + Math.random() * (b - a);
+const easeOut = k => 1 - Math.pow(1 - k, 3);
+const lerp = (a, b, k) => a + (b - a) * k;
+
+// ---------- storage ----------
+function load(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : v; } catch(e){ return d; } }
+function save(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+const bestKey = () => stageKey(curId());   // 自己ベストはステージごとに記録する
+let shape = 'rect';   // 描く形：rect（四角）/ trect（傾いた四角）/ circle（円）/ ellipse（楕円）
+const isOval = s => s === 'circle' || s === 'ellipse';
+const isTilted = s => s === 'trect';
+const SHAPE_NAME = { rect: '四角', trect: '四角', circle: '円', ellipse: '楕円', line: '線', tri: '三角', len: '線', div: '印', ang: '角', dia: 'ひし形', trap: '台形', para: '平行四辺形', gtri: '三角' };
+// 円・楕円の手がかり（見ながら描くモードだけ）：marks = 上下左右の端に印 / none = なし
+let hint = 'none';
+const hintApplies = () => isOval($('shape').value) && $('mode').value === 'look';
+// 下書きペン：うすい青の線で、採点されない。形を探ってから、本番ペンで清書する
+let draftMode = false, firstDraft = false;
+function setDraft(on){
+  draftMode = !!on; eraseMode = false;
+  $('draftBtn').classList.toggle('on', draftMode); $('penInk').classList.toggle('on', !draftMode); $('eraseBtn').classList.remove('on');   // 並んだボタンの、選んでいるほうに色を付ける
+}
+// 消しゴム：なぞった所の線を消す（本番ペンの線も下書きの線も）。線の途中だけを消すと、線は2本に分かれる
+let eraseMode = false;
+const ERASE_R = 0.024;   // 消しゴムの半径（描く場所の高さに対して）
+function setErase(){ eraseMode = true; for (const id of ['draftBtn', 'penInk']) $(id).classList.remove('on'); $('eraseBtn').classList.add('on'); }
+function eraseAt(p){
+  const out = []; let hit = false;
+  for (const st of strokes) {
+    // 点の間があいている線（速く引いた直線など）は、間を細かく埋めてから調べる。そうしないと、点と点の間を消しゴムがすり抜ける
+    const dense = [st[0]];
+    for (let i = 1; i < st.length; i++) { const a = st[i - 1], b = st[i], n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (ERASE_R * 0.4));
+      for (let k = 1; k <= n; k++) dense.push(k === n ? b : { x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n, p: a.p + (b.p - a.p) * k / n }); }
+    if (!dense.some(q => Math.hypot(q.x - p.x, q.y - p.y) <= ERASE_R)) { out.push(st); continue; }   // 当たっていない線は、そのまま残す
+    hit = true;
+    let run = null;
+    for (const q of dense) {
+      if (Math.hypot(q.x - p.x, q.y - p.y) <= ERASE_R) { run = null; continue; }
+      if (!run) { run = []; run.draft = st.draft; out.push(run); }
+      run.push(q);
+    }
+  }
+  if (hit) strokes = out.filter(s => s.length >= 2);
+  return hit;
+}
+let guide = 4;   // 「紙に合わせて描く」の補助線：枠と紙を何等分する線を引くか（0 = なし）
+// ── ステージ：できるようになったら次が開く。形・モードなどの設定は、ステージが決める ──
+const STAGES = [
+  { id: 'trace',         name: 'なぞり',                 sub: 'うすい線から外れずになぞる',   mode: 'trace', ch: '準備' },
+  { id: 'trace-hard',    name: 'なぞり（むずかしい）',   sub: '曲がりや折れの多い線をなぞる', mode: 'trace', hard: 1 },
+  { id: 'len',           name: '線の長さ',               sub: '同じ長さで線を引く',           shape: 'len', ch: '第1章　線' },
+  { id: 'div',           name: '2等分',                  sub: '線のまん中に印をつける',       shape: 'div' },
+  { id: 'div34',         name: '3等分・4等分',           sub: '3分の1や4分の1に印をつける',   shape: 'div', parts: 34 },
+  { id: 'line',          name: '斜めの線',               sub: '同じ角度で線を引く',           shape: 'line' },
+  { id: 'ang-axis',      name: '角度（水平・垂直から）', sub: '1本は水平か垂直。開きを写す',  shape: 'ang', axis: 1 },
+  { id: 'ang',           name: '角度',                   sub: '2本の線の開きを写す',          shape: 'ang' },
+  { id: 'rect',          name: '四角',                   sub: '比率と大きさを写す',           shape: 'rect', ch: '第2章　形' },
+  { id: 'square',        name: '正方形',                 sub: '縦と横を同じ長さに',           shape: 'rect', sq: 1 },
+  { id: 'rect-thin',     name: '細長い四角',             sub: 'いちばんずれやすい比率',       shape: 'rect', thin: 1 },
+  { id: 'circle',        name: '円',                     sub: '大きさを目で測る',             shape: 'circle' },
+  { id: 'tri',           name: '三角',                   sub: '頂点の位置を見る',             shape: 'tri' },
+  { id: 'rtri',          name: '直角三角形',             sub: '直角と斜めの辺',               shape: 'rtri' },
+  { id: 'dia',           name: 'ひし形',                 sub: '4つの角を、上下左右に置く',    shape: 'dia' },
+  { id: 'trap',          name: '台形',                   sub: '上と下の辺の長さの違い',       shape: 'trap' },
+  { id: 'para',          name: '平行四辺形',             sub: '斜めの辺の傾き',               shape: 'para' },
+  { id: 'gtri',          name: '自由な三角',             sub: '3つの角の位置を写す',          shape: 'gtri' },
+  { id: 'ellipse-marks', name: '楕円（端に印）',         sub: '印をなめらかにつなぐ',         shape: 'ellipse', hint: 'marks' },
+  { id: 'ellipse',       name: '楕円',                   sub: '比率と大きさを曲線で',         shape: 'ellipse' },
+  { id: 'trect',         name: '傾いた四角',             sub: '角度・比率・大きさを同時に',   shape: 'trect' },
+  { id: 'kite',          name: 'たこ形',                 sub: '幅の広い所の高さを見る',       shape: 'kite', ch: '第3章　いろいろな形' },
+  { id: 'house',         name: '家の形',                 sub: '四角と屋根の高さの比',         shape: 'house' },
+  { id: 'hex',           name: '六角形',                 sub: '6つの角を写す',                shape: 'hex' },
+  { id: 'arrow',         name: '矢印',                   sub: '太さと、先の大きさ',           shape: 'arrow' },
+  { id: 'plus',          name: '十字',                   sub: '腕の太さを写す',               shape: 'plus' },
+  { id: 'star',          name: '星',                     sub: 'へこみの深さを見る',           shape: 'star' },
+  { id: 'semi',          name: '半円',                   sub: '直線と曲線の組み合わせ',       shape: 'semi' },
+  { id: 'arch',          name: 'アーチ',                 sub: '丸い部分の高さを見る',         shape: 'arch' },
+  { id: 'egg',           name: '卵形',                   sub: 'ふくらみの位置を見る',         shape: 'egg' },
+  { id: 'drop',          name: 'しずく',                 sub: 'とがった先と丸み',             shape: 'drop' },
+  { id: 'heart',         name: 'ハート',                 sub: '左右を同じ形に',               shape: 'heart' },
+  { id: 'rect-move',     name: '四角（動く）',           sub: '真横に写さず、目で測る',       shape: 'rect', move: 1, ch: '第4章　動く' },
+  { id: 'circle-move',   name: '円（動く）',             sub: '動く円の大きさを測る',         shape: 'circle', move: 1 },
+  { id: 'tri-move',      name: '三角（動く）',           sub: '動く三角を写す',               shape: 'tri', move: 1 },
+  { id: 'ellipse-move',  name: '楕円（動く）',           sub: '動く楕円を写す',               shape: 'ellipse', move: 1 },
+  { id: 'trap-move',     name: '台形（動く）',           sub: '動く台形を写す',               shape: 'trap', move: 1 },
+  { id: 'para-move',     name: '平行四辺形（動く）',     sub: '動いても傾きを見失わない',     shape: 'para', move: 1 },
+  { id: 'gtri-move',     name: '自由な三角（動く）',     sub: '3つの角を、動く中で見る',      shape: 'gtri', move: 1 },
+  { id: 'trect-move',    name: '傾いた四角（動く）',     sub: '動く形の角度を測る',           shape: 'trect', move: 1 },
+  { id: 'len-recall',    name: '線の長さ（記憶）',       sub: '5秒見て、長さを覚える',        shape: 'len', mode: 'memory', ch: '第5章　覚える' },
+  { id: 'line-recall',   name: '斜めの線（記憶）',       sub: '5秒見て、傾きを覚える',        shape: 'line', mode: 'memory' },
+  { id: 'ang-recall',    name: '角度（記憶）',           sub: '1本は水平か垂直。開きを覚える', shape: 'ang', mode: 'memory', axis: 1 },
+  { id: 'rect-recall',   name: '四角（記憶）',           sub: '5秒見て、消えた場所に描く',    shape: 'rect', mode: 'memory' },
+  { id: 'circle-recall', name: '円（記憶）',             sub: '大きさと場所を覚える',         shape: 'circle', mode: 'memory' },
+  { id: 'tri-recall',    name: '三角（記憶）',           sub: '頂点の位置まで覚える',         shape: 'tri', mode: 'memory' },
+  { id: 'ellipse-recall', name: '楕円（記憶）',          sub: '比率と場所を覚える',           shape: 'ellipse', mode: 'memory' },
+  { id: 'rect-recall3',  name: '四角（3秒で記憶）',      sub: '見る時間が短い',               shape: 'rect', mode: 'memory', sec: 3 },
+  { id: 'scale-grid',    name: '四角（マス目）',         sub: '拡大・縮小して写す',           shape: 'rect', mode: 'scale', guide: 4, ch: '第6章　紙に合わせる' },
+  { id: 'scale-cross',   name: '四角（十字）',           sub: '手がかりを減らす',             shape: 'rect', mode: 'scale', guide: 2 },
+  { id: 'scale-none',    name: '四角',                   sub: '補助線なし。紙の端だけを頼りに', shape: 'rect', mode: 'scale', guide: 0 },
+  { id: 'scale-circle',  name: '円',                     sub: '紙に対する円の大きさ',         shape: 'circle', mode: 'scale', guide: 0 },
+  { id: 'scale-tri',     name: '三角',                   sub: '3つの角を紙の中に置く',        shape: 'tri', mode: 'scale', guide: 0 },
+  { id: 'scale-ellipse', name: '楕円',                   sub: '比率を保って拡大・縮小',       shape: 'ellipse', mode: 'scale', guide: 0 },
+  { id: 'scale-trap',    name: '台形',                   sub: '4つの角を紙の中に置く',        shape: 'trap', mode: 'scale', guide: 0 },
+  { id: 'scale-big',     name: '四角（大きく拡大・縮小）', sub: '1.6〜2倍の差。実際の絵に近い', shape: 'rect', mode: 'scale', guide: 0, big: 1 },
+  { id: 'm2r',           name: '2つの四角',              sub: '大きさの比と、すき間を写す',   shape: 'm2r', ch: '第7章　組み合わせ' },
+  { id: 'm2c',           name: '2つの円',                sub: '大きさの違いと、すき間',       shape: 'm2c' },
+  { id: 'mrc',           name: '四角と円',               sub: '違う形どうしの関係を見る',     shape: 'mrc' },
+  { id: 'mrt',           name: '四角と三角',             sub: 'てっぺんの高さを比べる',       shape: 'mrt' },
+  { id: 'mce',           name: '円と楕円',               sub: '細長さの違いも写す',           shape: 'mce' },
+  { id: 'min',           name: '四角の中の円',           sub: '中での場所と大きさ',           shape: 'min' },
+  { id: 'm3',            name: '3つの形',                sub: '全体のまとまりを見てから描く', shape: 'm3' },
+  { id: 'm3r',           name: '3つの四角',              sub: '大きさの比を3つ同時に見る',    shape: 'm3r' },
+  { id: 'm4',            name: '4つの形',                sub: '全体の形をつかんでから描く',   shape: 'm4' },
+  { id: 'guide-box',     name: '補助線：全体の枠',       sub: '立体がぴったり入る長方形',     shape: 'gdA', ch: '第8章　立体' },
+  { id: 'sil-box',       name: 'アウトライン：箱',       sub: '立方体・直方体の外側だけ',     shape: 'silA' },
+  { id: 'sil-mix',       name: 'アウトライン：いろいろ', sub: '三角柱・六角柱・家・ブロック', shape: 'silC' },
+  { id: 'in-box',        name: '内側だけ：箱',           sub: '輪郭の中に、面の境目を入れる', shape: 'inA' },
+  { id: 'in-mix',        name: '内側だけ：いろいろ',     sub: '三角柱・六角柱・家・ブロック', shape: 'inC' },
+  { id: 'cube-step',     name: '立方体（順番に）',      sub: '枠 → 手前の四角 → 奥行きの線',     shape: 'cube', steps: 1 },
+  { id: 'cube',          name: '立方体',                 sub: '奥行きの線を平行にそろえる',   shape: 'cube' },
+  { id: 'cuboid',        name: '直方体',                 sub: '縦・横・奥行きの比を見る',     shape: 'cuboid' },
+  { id: 'prism',         name: '三角柱',                 sub: '手前の三角と、奥へ向かう面',   shape: 'prism' },
+  { id: 'guide-round',   name: '補助線：丸い立体',       sub: '枠・中心軸・楕円の横線',       shape: 'gdB' },
+  { id: 'cyl-step',      name: '円柱（順番に）',         sub: '枠 → 楕円の枠と中心線 → 楕円', shape: 'cyl', steps: 1 },
+  { id: 'cyl',           name: '円柱',         sub: '上の楕円と、底のカーブ',       shape: 'cyl' },
+  { id: 'lcyl',          name: '円柱（横向き）',         sub: '寝かせると楕円が縦長になる',   shape: 'lcyl' },
+  { id: 'cone',          name: '円すい',                 sub: 'てっぺんは底のまん中の真上',   shape: 'cone' },
+  { id: 'cup',           name: 'コップ・バケツ',         sub: '上と下で太さが違う円柱',       shape: 'cup' },
+  { id: 'pyr',           name: '四角すい',               sub: '底の角とてっぺんを先に決める', shape: 'pyr' },
+  { id: 'hexp-step',     name: '六角柱（順番に）',       sub: '上の面 → 縦の辺 → 底の辺',     shape: 'hexp', steps: 1 },
+  { id: 'hexp',          name: '六角柱',               sub: '上の六角形と、縦の辺',         shape: 'hexp' },
+  { id: 'hut-step',      name: '家（順番に）',           sub: '手前の壁 → 横の壁と屋根',      shape: 'hut', steps: 1 },
+  { id: 'hut',           name: '家',                sub: '箱に屋根がのった形',           shape: 'hut' },
+  { id: 'lblock-step',   name: '段のあるブロック（順番に）', sub: '手前のL字 → 面を1つずつ',  shape: 'lblock', steps: 1 },
+  { id: 'lblock',        name: '段のあるブロック',       sub: '線が多い。手前のL字から',      shape: 'lblock' }
+];
+const PASS = 70, STAR = [70, 80, 90];   // 合格点（次のステージが開く）と、★1〜3の点数
+let curStage = null;                    // 遊んでいるステージの番号。'warm' はウォーミングアップ、null は未選択
+const stageKey = id => 'sqdraw-stage-' + id;
+const stageBest = id => +load(stageKey(id), 0) || 0;
+const starsOf = score => STAR.filter(v => score >= v).length;
+let unlockAll = load('sqdraw-unlock-all', '0') === '1';
+// ── ウォーミングアップの記録：点数ではなく「続けた日数」で星が増える ──
+//   last = 最後にやり終えた日 / streak = その日までの連続日数 / best = これまでの最高連続日数
+const WARM_STAR = [1, 3, 7];   // ★1つ：1日やる　★2つ：3日連続　★3つ：7日連続
+const dayStr = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+function warmInfo(){
+  let w = {};
+  try { w = JSON.parse(load('sqdraw-warm', '{}')) || {}; } catch (e) {}
+  const today = dayStr(new Date()), y = new Date(); y.setDate(y.getDate() - 1);
+  const alive = w.last === today || w.last === dayStr(y);   // 昨日か今日やっていれば、連続は続いている
+  return { last: w.last || '', streak: alive ? (w.streak || 0) : 0, best: w.best || 0, doneToday: w.last === today };
+}
+const warmStars = () => WARM_STAR.filter(v => warmInfo().best >= v).length;
+// ステージを「クリアした」か、星はいくつか（ウォーミングアップは日数、ほかは点数で決まる）
+const stageDone = i => STAGES[i].warm ? warmInfo().best >= 1 : stageBest(STAGES[i].id) >= PASS;
+const stageStars = i => STAGES[i].warm ? warmStars() : starsOf(stageBest(STAGES[i].id));
+const unlocked = i => i === 0 || unlockAll || stageDone(i - 1);
+const curId = () => curStage === 'warm' ? 'warm' : curStage === null ? null : STAGES[curStage].id;
+const getBest = () => curId() ? stageBest(curId()) : 0;
+function showBest(){
+  const b = getBest();
+  $('best').textContent = b ? `自己ベスト ${b}点` : '';
+  $('stageName').textContent = curStage === 'warm' ? 'ウォーミングアップ' : curStage === null ? '' : `${curStage + 1}. ${STAGES[curStage].name}`;
+}
+// 経験値は「練習した量」の記録。上達の度合いはステージで表すので、レベルはない
+let totalXP = +load('sqdraw-xp', 0) || 0;
+const dayKey = () => { const d = new Date(); return `sqdraw-xp-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const todayXP = () => +load(dayKey(), 0) || 0;
+function showLevel(){ $('lv').textContent = `今日 ${todayXP()} XP`; $('todayXP').textContent = `今日の練習 ${todayXP()} XP`; }
+
+// ---------- sound (Web Audioで合成) ----------
+let AC = null, master = null, noiseBuf = null, scratch = null;
+let soundOn = load('sqdraw-sound', '1') === '1';
+function audio(){
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.6; master.connect(AC.destination); } catch(e){ AC = null; } }
+  if (AC && AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function tone(f, at = 0, dur = .15, type = 'sine', vol = .2, slideTo = null){
+  if (!soundOn || !audio()) return;
+  const t = AC.currentTime + at, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + .02);
+}
+function noise(){
+  if (!noiseBuf) { const n = AC.sampleRate; noiseBuf = AC.createBuffer(1, n, n); const d = noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; }
+  return noiseBuf;
+}
+function whoosh(){
+  if (!soundOn || !audio()) return;
+  const t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noise(); f.type = 'bandpass'; f.Q.value = 1.2;
+  f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(3500, t + .35);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .08); g.gain.exponentialRampToValueAtTime(.0001, t + .4);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + .45);
+}
+// 描く音の候補。f0→f1：ゆっくり→速いときの音の高さ、grain：紙のザラザラ感、rate：ザラザラの細かさ
+const PENS = {
+  soft:   { type: 'bandpass', f0: 900,  f1: 2600, q: .7,  grain: .35, rate: 40, vol: .9 },
+  rough:  { type: 'highpass', f0: 1800, f1: 3200, q: .5,  grain: .7,  rate: 90, vol: .8 },
+  marker: { type: 'bandpass', f0: 2600, f1: 5200, q: 5,   grain: .15, rate: 25, vol: .5 },
+  chalk:  { type: 'bandpass', f0: 700,  f1: 1600, q: 1.2, grain: .8,  rate: 55, vol: 1.3 },
+  off: null
+};
+let penSound = load('sqdraw-pen', 'soft'); if (!(penSound in PENS)) penSound = 'soft';
+function scratchStart(){
+  const P = PENS[penSound];
+  if (!P || !soundOn || !audio() || scratch) return;
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), gm = AC.createGain(), g = AC.createGain();
+  s.buffer = noise(); s.loop = true;
+  f.type = P.type; f.frequency.value = P.f0; f.Q.value = P.q;
+  // 紙の目：ゆっくり揺れるノイズで音量を細かく揺らす
+  const n2 = AC.createBufferSource(), lp = AC.createBiquadFilter(), mg = AC.createGain();
+  n2.buffer = noise(); n2.loop = true; n2.playbackRate.value = .37;
+  lp.type = 'lowpass'; lp.frequency.value = P.rate; mg.gain.value = P.grain * 12; gm.gain.value = 1 - P.grain * .5;
+  n2.connect(lp); lp.connect(mg); mg.connect(gm.gain);
+  g.gain.value = 0;
+  s.connect(f); f.connect(gm); gm.connect(g); g.connect(master); s.start(); n2.start(); scratch = { s, n2, g, f, P };
+}
+function scratchLevel(v, sp){
+  if (!scratch) return;
+  const t = AC.currentTime, P = scratch.P;
+  scratch.g.gain.setTargetAtTime(v * P.vol, t, .03);
+  if (sp != null) scratch.f.frequency.setTargetAtTime(P.f0 + (P.f1 - P.f0) * Math.min(1, sp / 1.5), t, .05);
+}
+function scratchStop(){ if (!scratch) return; const sc = scratch; scratch = null; const t = AC.currentTime; sc.g.gain.setTargetAtTime(0, t, .04); sc.s.stop(t + .3); sc.n2.stop(t + .3); }
+function penPreview(){ // 選んだ音を、線を2本引いた感じで試聴
+  if (scratch) return; scratchStart(); if (!scratch) return;
+  scratchLevel(.1, 1);
+  setTimeout(() => scratchLevel(.02, .2), 260);
+  setTimeout(() => scratchLevel(.13, 1.5), 420);
+  setTimeout(() => scratchLevel(.06, .6), 620);
+  setTimeout(scratchStop, 800);
+}
+const thump = () => { tone(160, 0, .12, 'sine', .35, 60); };
+const missSound = () => { tone(220, 0, .35, 'sawtooth', .05, 110); };
+const startSound = () => { tone(440, 0, .08, 'sine', .12); tone(660, .08, .12, 'sine', .12); };
+function rankSound(r){
+  if (r === 'S') { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * .07, .25, 'triangle', .2)); tone(1568, .3, .4, 'sine', .1); tone(2093, .38, .45, 'sine', .07); }
+  else if (r === 'A') { tone(659.25, 0, .18, 'triangle', .2); tone(987.77, .09, .3, 'triangle', .18); }
+  else if (r === 'B') tone(587.33, 0, .25, 'sine', .18);
+  else { tone(330, 0, .2, 'sine', .16); tone(262, .1, .25, 'sine', .12); }
+}
+function comboSound(c){ const f = 523.25 * Math.pow(2, Math.min(c, 12) * 2 / 12); tone(f, 0, .12, 'triangle', .16); tone(f * 1.5, .06, .16, 'triangle', .12); }
+function levelUpSound(){ [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * .09, .3, 'triangle', .2)); tone(1046.5, .5, .7, 'sine', .14); tone(1318.5, .5, .7, 'sine', .1); }
+function showSnd(){ $('snd').textContent = soundOn ? '音：ON' : '音：OFF'; $('voice').textContent = voiceOn ? '声：ON' : '声：OFF'; }
+// ── かけ声：コンボが続いたときに、短い声でほめる ──
+// 声は、あらかじめ作っておいた音声ファイル（voice フォルダ）を、効果音と同じ仕組みで鳴らす。
+// （端末の読み上げ機能をその場で使う方式は、iPad で声が出なかったのでやめた）
+let voiceOn = load('sqdraw-voice', '1') === '1', voiceLoading = false;
+// 合格（70点以上）のたびに、コンボの数に合わせた声：c1「よし」c2「いいね」c3「ナイス」c4「その調子」c5「すごい」
+//   c6「のってるね」c7「絶好調」c8「止まらない」c9「最高」c10「パーフェクト」
+// うまくいかなかったときは励ます声：near「おしい」「あと少し」／ mid「ドンマイ」「次いこう」／ low「大丈夫」「ゆっくりいこう」
+// （何がずれたか・どう直すかを声で言う仕組みは、いらないとのことで外した。画面の文字では今も伝えている）
+const VOICES = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'c10',
+  'near1', 'near2', 'near3', 'mid1', 'mid2', 'mid3', 'low1', 'low2', 'low3'];
+const voiceTurn = { near: 0, mid: 0, low: 0 };
+// 1問の結果に合う声を選ぶ。励ましは場面ごとに3種類あり、同じ言葉が続かないよう順番に使う：
+//   near（あと10点以内）「おしい」「あと一歩」「いい線いってる」
+//   mid（40点以上）    「次は取れる」「切り替えていこう」「もう一回」
+//   low（それ未満）    「大丈夫」「落ち着いていこう」「少しずつでいいよ」
+function resultVoice(score, combo){
+  if (score >= PASS) return 'c' + Math.min(10, Math.max(1, combo));
+  const kind = score >= PASS - 10 ? 'near' : score >= 40 ? 'mid' : 'low';
+  return kind + (voiceTurn[kind]++ % 3 + 1);
+}
+const voiceBuf = {};
+const VOICE_VER = 6;   // 音声ファイルを差し替えたら数字を上げる（端末に残った古い音声を使わせないため）
+// 音声ファイルを先に読み込んでおく（最初にステージを始めたときに1回だけ）
+function loadVoices(){
+  if (voiceLoading || !audio()) return;
+  voiceLoading = true;
+  for (const name of VOICES) {
+    fetch(`voice/${name}.wav?v=${VOICE_VER}`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
+      .then(ab => new Promise((ok, ng) => AC.decodeAudioData(ab, ok, ng)))
+      .then(buf => { voiceBuf[name] = buf; })
+      .catch(() => {});   // 読み込めなくても、声が出ないだけで練習は続けられる
+  }
+}
+let voiceSrc = null, voiceTimer = 0;
+// 声を1つ鳴らす。鳴らした長さ（秒）を返す
+function say(name){
+  if (!voiceOn || !soundOn || !audio() || !voiceBuf[name]) return 0;
+  const s = AC.createBufferSource(), g = AC.createGain();
+  s.buffer = voiceBuf[name]; g.gain.value = 1.5;   // 効果音より少し大きく
+  s.connect(g); g.connect(master); s.start(); voiceSrc = s;
+  return s.buffer.duration;
+}
+// 声を順番に鳴らす（前の声が終わってから次へ）。次の問題へ進んだら、残りは鳴らさない
+function sayList(names, tok){
+  const go = i => { if (i >= names.length || tok !== seq) return; const d = say(names[i]); voiceTimer = setTimeout(() => go(i + 1), d * 1000 + 120); };
+  go(0);
+}
+// しゃべっている途中で次へ進んだら、声を止める
+function voiceStop(){ clearTimeout(voiceTimer); try { if (voiceSrc) voiceSrc.stop(); } catch (e) {} voiceSrc = null; }
+// ---------- confetti ----------
+const fx = $('fx'), fctx = fx.getContext('2d');
+let parts = [], fxRaf = 0, fdpr = 1;
+function confetti(n, x, y){
+  if (reduceMotion) return;
+  fdpr = window.devicePixelRatio || 1; fx.width = innerWidth * fdpr; fx.height = innerHeight * fdpr;
+  const cols = [cssv('--accent'), cssv('--gold'), cssv('--good'), cssv('--target'), '#a46be0'];
+  for (let i = 0; i < n; i++) {
+    const a = rand(-Math.PI * .95, -Math.PI * .05), sp = rand(5, 13);
+    parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 2, w: rand(5, 9), h: rand(8, 14), c: cols[i % cols.length], rot: rand(0, 6), vr: rand(-.3, .3), life: 0 });
+  }
+  if (!fxRaf) fxRaf = requestAnimationFrame(fxLoop);
+}
+function fxLoop(){
+  fctx.setTransform(fdpr, 0, 0, fdpr, 0, 0); fctx.clearRect(0, 0, innerWidth, innerHeight);
+  parts = parts.filter(p => p.y < innerHeight + 30 && p.life < 240);
+  for (const p of parts) {
+    p.vy += .28; p.vx *= .985; p.vy *= .985; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life++;
+    fctx.save(); fctx.translate(p.x, p.y); fctx.rotate(p.rot); fctx.scale(1, Math.cos(p.life * .25));
+    fctx.globalAlpha = Math.min(1, (240 - p.life) / 40); fctx.fillStyle = p.c; fctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); fctx.restore();
+  }
+  fxRaf = parts.length ? requestAnimationFrame(fxLoop) : 0;
+  if (!fxRaf) fctx.clearRect(0, 0, innerWidth, innerHeight);
+}
+function centerOf(el){ const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 3]; }
+
+// ---------- 演出ヘルパー ----------
+function later(ms, fn, tok){ setTimeout(() => { if (tok === seq) fn(); }, reduceMotion ? Math.min(ms, 150) : ms); }
+function retrigger(el, cls){ el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+function countUp(el, to, dur, fmt, tok, tickBase = 500){
+  const t0 = performance.now(); let lastN = -1;
+  const step = now => {
+    if (tok !== seq) return;
+    const k = Math.min(1, (now - t0) / dur), n = Math.round(to * easeOut(k));
+    if (n !== lastN || k >= 1) { el.innerHTML = fmt(n, k >= 1); if (n % 5 === 0 && k < 1) tone(tickBase + n * 6, 0, .03, 'square', .03); lastN = n; }
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+const rankColor = r => cssv({ S: '--gold', A: '--good', B: '--target', C: '--muted' }[r]);
+function floatText(parent, text, x, y){
+  const d = document.createElement('div'); d.className = 'xpf'; d.textContent = text;
+  d.style.left = x + 'px'; d.style.top = y + 'px'; parent.appendChild(d); setTimeout(() => d.remove(), 1200);
+}
+
+// ---------- progress ----------
+function buildProg(n = ROUNDS){ $('prog').innerHTML = '<i></i>'.repeat(n); }
+const seg_ = i => $('prog').children[i - 1];
+function markProg(i, cls){ const s = seg_(i); if (s) { s.className = cls; retrigger(s, 'pop'); } }
+
+// ---------- layout ----------
+function layout(){
+  const st = $('stage'), r = st.getBoundingClientRect();
+  const W = r.width - 32, H = r.height - 8;
+  st.style.flexDirection = 'row'; // 常に左右に並べる（左：お手本、右：描く場所）
+  // ウォーミングアップは、長い線を引けるよう、描く場所を横いっぱいに広げる（左のお手本の場所は使わない）
+  const wide = document.body.classList.contains('warm');
+  S = Math.floor(wide ? Math.min(W, H - 34) : Math.min((W - 16) / 2, H - 34));   // 34 = 下の文字（24）＋すき間（4）＋余裕
+  S = Math.max(S, 120);
+  const dwPx = wide ? Math.max(S, Math.floor(W)) : S;
+  DW = dwPx / S;
+  dpr = window.devicePixelRatio || 1;
+  refC.style.width = refC.style.height = S + 'px'; refC.width = refC.height = Math.round(S * dpr);
+  drawC.style.width = dwPx + 'px'; drawC.style.height = S + 'px'; drawC.width = Math.round(dwPx * dpr); drawC.height = Math.round(S * dpr);
+  $('stamp').style.fontSize = Math.round(S * .13) + 'px';
+  $('comboPop').style.fontSize = Math.round(Math.max(18, S * .08)) + 'px';
+  redraw();
+}
+
+// ---------- drawing ----------
+function clear(ctx){ ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0, 0, (ctx === dctx ? DW : 1) * S, S); }
+function rect(ctx, cx, cy, w, h){ ctx.beginPath(); ctx.rect((cx-w/2)*S, (cy-h/2)*S, w*S, h*S); }
+function centerText(ctx, t, size, color){ ctx.fillStyle = color; ctx.font = `700 ${size}px system-ui,sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(t, S/2, S/2); }
+
+// お手本・正解の形を描く（四角 / 円・楕円）
+function shapePath(ctx, cx, cy, w, h, ang = 0){
+  if (target && target.shape === 'line') {          // 斜めの線：w が長さ、ang が傾き
+    const a = ang * Math.PI / 180, dx = w / 2 * Math.cos(a), dy = w / 2 * Math.sin(a);
+    ctx.beginPath(); ctx.moveTo((cx - dx) * S, (cy - dy) * S); ctx.lineTo((cx + dx) * S, (cy + dy) * S);
+  } else if (target && target.poly) {               // 角の位置で決まる形：外枠の幅 w・高さ h に合わせて、角を順につなぐ
+    ctx.beginPath();
+    target.poly.forEach(([x, y], i) => { const X = (cx + x * w) * S, Y = (cy + y * h) * S; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+    ctx.closePath();
+  } else if (target && target.shape === 'tri') {    // 三角：底辺は水平。頂点は、底辺の左端から apex（0〜1）の位置の真上
+    ctx.beginPath();
+    ctx.moveTo((cx - w / 2) * S, (cy + h / 2) * S); ctx.lineTo((cx + w / 2) * S, (cy + h / 2) * S);
+    ctx.lineTo((cx + (target.apex - .5) * w) * S, (cy - h / 2) * S); ctx.closePath();
+  } else if (target && isOval(target.shape)) { ctx.beginPath(); ctx.ellipse(cx * S, cy * S, w * S / 2, h * S / 2, ang * Math.PI / 180, 0, Math.PI * 2); }
+  else if (!ang) rect(ctx, cx, cy, w, h);
+  else {   // 傾いた四角：4つの角を回してつなぐ
+    const a = ang * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    ctx.beginPath();
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy], i) => {
+      const x = sx * w / 2, y = sy * h / 2, X = (cx + x * c - y * s) * S, Y = (cy + x * s + y * c) * S;
+      i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y);
+    });
+    ctx.closePath();
+  }
+}
+// 円・楕円の手がかりを、描く場所の中央に出す
+function drawHint(){
+  const w = target.w, h = target.h;
+  {                                 // 端に印：長い向き・短い向きのいちばん端に、短い線を4つ（傾いた楕円では、印も一緒に傾く）
+    const L = Math.max(6, S * 0.018), a = (target.ang || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    dctx.beginPath();
+    for (const [x, y, dx, dy] of [[-w / 2, 0, 0, 1], [w / 2, 0, 0, 1], [0, -h / 2, 1, 0], [0, h / 2, 1, 0]]) {
+      const X = (.5 + x * c - y * s) * S, Y = (.5 + x * s + y * c) * S, ux = dx * c - dy * s, uy = dx * s + dy * c;
+      dctx.moveTo(X - ux * L, Y - uy * L); dctx.lineTo(X + ux * L, Y + uy * L);
+    }
+    dctx.lineWidth = 2; dctx.strokeStyle = cssv('--muted'); dctx.stroke();
+  }
+}
+function frame(ctx, f){
+  ctx.beginPath(); ctx.rect(f.x * S, f.y * S, f.w * S, f.h * S);
+  ctx.fillStyle = cssv('--panel'); ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = cssv('--muted'); ctx.stroke();
+  // 補助線：枠と紙を同じ数に等分する（マス目を手がかりに写す「マス目法」）
+  if (guide > 0) {
+    ctx.beginPath();
+    for (let i = 1; i < guide; i++) {
+      const x = (f.x + f.w * i / guide) * S, y = (f.y + f.h * i / guide) * S;
+      ctx.moveTo(x, f.y * S); ctx.lineTo(x, (f.y + f.h) * S);
+      ctx.moveTo(f.x * S, y); ctx.lineTo((f.x + f.w) * S, y);
+    }
+    ctx.lineWidth = 1; ctx.strokeStyle = cssv('--line'); ctx.stroke();
+  }
+}
+function drawRef(){
+  clear(rctx);
+  if (!target) { centerText(rctx, 'スタートを押してね', Math.max(14, S/16), cssv('--muted')); return; }
+  const visible = mode !== 'memory' ? true : (state === 'preview' || state === 'result');
+  if (!visible) { centerText(rctx, '?', S/4, cssv('--line')); return; }
+  if (target.warm || target.fixed) return; // ウォーミングアップと記憶は、お手本を描く場所に直接出す
+  if (target.refLines) {                   // 線の章：お手本は線の集まり（色や太さは線ごとに決められる）
+    const sp_ = stepping() && state === 'drawing' ? STEP_PLAN[target.solid] : null;   // 「順番に」のステージ：今描く線を赤く、まだの線をうすく
+    if (sp_) {
+      target.refLines.forEach((l, i) => { const at = sp_.findIndex(s => s.lines.includes(i)); if (at > stepI) strokePts(rctx, l.pts, sp_[stepI].g ? 3 : 2.5, cssv(sp_[stepI].g ? '--ink' : '--line')); });   // 補助線の手順では、立体をはっきり見せる
+      target.refLines.forEach((l, i) => { const at = sp_.findIndex(s => s.lines.includes(i)); if (at < stepI) strokePts(rctx, l.pts, 3, cssv('--ink')); });
+      target.refLines.forEach((l, i) => { const at = sp_.findIndex(s => s.lines.includes(i)); if (at === stepI) strokePts(rctx, l.pts, 4.5, cssv('--accent')); });
+      // 補助線を引く手順：今引く補助線を赤い細線で、引き終えた補助線を下書きの色で見せる
+      for (const gl of target.guideRef || []) { const at = sp_.findIndex(s => (s.g || []).includes(gl.grp)); if (at >= 0 && at < stepI) strokePts(rctx, gl.pts, 1.5, cssv('--draft')); }
+      for (const gl of target.guideRef || []) { const at = sp_.findIndex(s => (s.g || []).includes(gl.grp)); if (at === stepI) strokePts(rctx, gl.pts, 2.5, cssv('--accent')); }
+      return;
+    }
+    for (const l of target.refLines) {
+      if (l.fill) {   // 閉じた形は、ほかのお手本と同じように薄く塗る
+        rctx.beginPath(); l.pts.forEach((p, i) => i ? rctx.lineTo(p.x * S, p.y * S) : rctx.moveTo(p.x * S, p.y * S)); rctx.closePath();
+        rctx.fillStyle = cssv('--fill'); rctx.fill();
+      }
+      strokePts(rctx, l.pts, l.w || 3, cssv(l.c || '--ink'));
+    }
+    return;
+  }
+  if (target.fr) frame(rctx, target.fr);   // 見える範囲
+  shapePath(rctx, target.cx, target.cy, target.w, target.h, target.ang);
+  rctx.fillStyle = cssv('--fill'); rctx.fill();
+  rctx.lineWidth = 3; rctx.strokeStyle = cssv('--ink'); rctx.stroke();
+}
+function seg(a, b){
+  dctx.lineWidth = 1 + b.p * 3;
+  dctx.beginPath(); dctx.moveTo(a.x*S, a.y*S); dctx.lineTo(b.x*S, b.y*S); dctx.stroke();
+}
+function drawStrokes(){
+  dctx.lineCap = 'round'; dctx.lineJoin = 'round';
+  // 下書き（うすい青・採点されない）を先に、本番の線をその上に描く
+  for (const draft of [true, false]) {
+    dctx.strokeStyle = cssv(draft ? '--draft' : '--ink');
+    for (const s of strokes) {
+      if (!!s.draft !== draft) continue;
+      if (s.length === 1) seg(s[0], {x:s[0].x+0.0001, y:s[0].y, p:s[0].p});
+      for (let i = 1; i < s.length; i++) seg(s[i-1], s[i]);
+    }
+  }
+}
+const inked = () => strokes.filter(s => !s.draft);   // 採点する線（下書きを除く）
+function drawDraw(){
+  clear(dctx);
+  if (target && target.pp) frame(dctx, target.pp);   // 紙
+  if (target && hint !== 'none' && !target.pp && isOval(target.shape)) drawHint();
+  if (target && target.warm) {             // なぞる線：描いている間はうすい線、採点後は青の点線
+    const done = state === 'result';
+    if (done) dctx.setLineDash([8, 6]);
+    strokePts(dctx, target.pts, done ? 2.5 : 4, cssv(done ? '--target' : '--line'));
+    dctx.setLineDash([]);
+  }
+  if (target && target.baseLines) for (const l of target.baseLines) strokePts(dctx, l.pts, l.w || 3, cssv(l.c || '--ink'));   // 等分：印をつける線
+  if (target && target.fixed && state === 'preview') {   // 記憶：覚える5秒間だけ、描く場所に形を出す
+    shapePath(dctx, target.cx, target.cy, target.w, target.h, target.ang);
+    dctx.fillStyle = cssv('--fill'); dctx.fill();
+    dctx.lineWidth = 3; dctx.strokeStyle = cssv('--ink'); dctx.stroke();
+  }
+  drawStrokes();
+  if (state === 'result' && last && last.overlay) {      // 線の章：正解の線を、青の点線で重ねる
+    dctx.globalAlpha = Math.min(1, ovK * 2.5); dctx.setLineDash([8, 6]);
+    for (const pts of last.overlay) strokePts(dctx, pts, 2.5, cssv('--target'));
+    dctx.setLineDash([]); dctx.globalAlpha = 1;
+  }
+  if (state === 'result' && last && !last.miss && !target.warm && !last.kind) {
+    // あなたの大きさ → 正解の大きさへ、スッと変形しながら重なる（紙に合わせる・記憶では、正しい位置へも動く）
+    const e = easeOut(ovK);
+    const g = target.pp ? { cx: target.tcx, cy: target.tcy, w: target.tw, h: target.th }
+      : target.fixed ? { cx: target.cx, cy: target.cy, w: target.w, h: target.h }
+      : last.line ? { cx: last.cx, cy: last.cy, w: last.dw, h: 0 }          // 線は長さを問わない。傾きだけ正解へ回る
+      : { cx: last.cx, cy: last.cy, w: target.w, h: target.h };
+    const a1 = last.line ? last.ang - last.ae : (target.ang || 0);
+    shapePath(dctx, lerp(last.cx, g.cx, e), lerp(last.cy, g.cy, e), lerp(last.dw, g.w, e), lerp(last.dh, g.h, e), lerp(last.ang || 0, a1, e));
+    dctx.globalAlpha = Math.min(1, ovK * 2.5);
+    dctx.fillStyle = cssv('--fill'); dctx.fill();
+    dctx.setLineDash([8, 6]); dctx.lineWidth = 2.5; dctx.strokeStyle = cssv('--target'); dctx.stroke(); dctx.setLineDash([]);
+    dctx.globalAlpha = 1;
+  }
+}
+function strokePts(ctx, pts, width, color){
+  ctx.beginPath();
+  pts.forEach((p, i) => i ? ctx.lineTo(p.x * S, p.y * S) : ctx.moveTo(p.x * S, p.y * S));
+  ctx.lineWidth = width; ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+}
+function redraw(){ drawRef(); drawDraw(); }
+function animOverlay(dur, tok){
+  const t0 = performance.now(); ovK = 0;
+  const step = now => { if (tok !== seq) return; ovK = Math.min(1, (now - t0) / dur); drawDraw(); if (ovK < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+
+// ---------- input ----------
+function pt(e){
+  const r = drawC.getBoundingClientRect();
+  const p = e.pointerType === 'mouse' ? 0.5 : (e.pressure > 0 ? e.pressure : 0.5);
+  return { x: (e.clientX - r.left) / S, y: (e.clientY - r.top) / S, p };
+}
+drawC.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'pen') penSeen = true;
+  if (e.pointerType === 'touch' && penSeen) return; // パームリジェクション
+  if (state === 'result') { act(); return; }
+  if (state !== 'drawing') return;
+  e.preventDefault();
+  drawC.setPointerCapture(e.pointerId);
+  if (eraseMode) { cur = { id: e.pointerId, erase: true, quiet: 0 }; eraseMove(pt(e)); return; }
+  cur = { id: e.pointerId, pts: [pt(e)], t: e.timeStamp, quiet: 0 };
+  cur.pts.draft = draftMode;
+  if (draftMode) markDraftSeen();   // 下書きペンを一度使ったら、説明の吹き出しはもう出さない
+  if (!strokes.length) firstDraft = draftMode;   // この問題を下書きから始めたか（次の問題も同じペンで始める）
+  strokes.push(cur.pts);
+  dctx.strokeStyle = cssv(draftMode ? '--draft' : '--ink'); dctx.lineCap = 'round';
+  seg(cur.pts[0], {...cur.pts[0], x: cur.pts[0].x + 0.0001});
+  scratchStart();
+  clearTimeout(warmT);
+});
+drawC.addEventListener('pointermove', e => {
+  if (!cur || e.pointerId !== cur.id || state !== 'drawing') return;
+  if (cur.erase) { eraseMove(pt(e)); return; }
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  let dist = 0, pr = .5;
+  for (const ev of (evs.length ? evs : [e])) {
+    const p = pt(ev), prev = cur.pts[cur.pts.length - 1];
+    cur.pts.push(p); dist += Math.hypot(p.x - prev.x, p.y - prev.y) * S; pr = p.p;
+    dctx.strokeStyle = cssv(cur.pts.draft ? '--draft' : '--ink'); dctx.lineCap = 'round';
+    seg(prev, p);
+  }
+  // 鉛筆がこすれる音：速く・強く描くほど大きく
+  const v = dist / Math.max(1, e.timeStamp - cur.t); cur.t = e.timeStamp;
+  scratchLevel(Math.min(.16, .01 + v * .07) * (.6 + pr * .8), v);
+  clearTimeout(cur.quiet); cur.quiet = setTimeout(() => scratchLevel(0), 70);
+});
+// ウォーミングアップの終わり：短く知らせてから、ステージ一覧に戻る
+function warmDone(){
+  state = 'idle'; strokes = []; target = null; redraw();
+  const tok = seq, t = $('toast');
+  // 今日の分を記録する：昨日もやっていれば連続日数が1つ増え、あいだが空いていれば1日目からになる
+  const before = warmInfo(), starsBefore = warmStars();
+  if (!before.doneToday) {
+    const streak = before.streak + 1;
+    save('sqdraw-warm', JSON.stringify({ last: dayStr(new Date()), streak, best: Math.max(before.best, streak) }));
+  }
+  const now = warmInfo(), gained = warmStars() > starsBefore;
+  t.innerHTML = gained ? `${'★'.repeat(warmStars())} ゲット！<br><small>${now.streak > 1 ? '連続 ' + now.streak + '日達成' : 'ウォーミングアップ完了'}</small>`
+    : before.doneToday ? 'おつかれさま！準備運動おわり'
+    : `おつかれさま！連続 ${now.streak}日目` + (warmStars() < 3 ? `<br><small>★が増えるまで、あと ${WARM_STAR[warmStars()] - now.streak}日</small>` : '');
+  retrigger(t, 'show');
+  if (gained) { levelUpSound(); const r = t.getBoundingClientRect(); confetti(120, innerWidth / 2, innerHeight * .45); }
+  else [523.25, 659.25, 783.99].forEach((f, i) => tone(f, i * .1, .25, 'triangle', .16));
+  setTimeout(() => { if (tok === seq && state === 'idle') showHome(); }, reduceMotion ? 900 : 1700);
+}
+let warmT = 0;
+// ウォーミングアップ：なぞり終えたら、採点せずにすぐ次の線へ。練習した量として、1本につき 2 XP だけ記録する
+function warmNext(){
+  totalXP += 2; save('sqdraw-xp', totalXP); save(dayKey(), todayXP() + 2); showLevel();
+  tone(660, 0, .06, 'sine', .08);
+  markProg(round, 'rA');
+  nextRound();
+}
+// 消しゴムを動かす：前の位置からの間も消し（速く動かしても消し残さない）、消しゴムの大きさを丸で見せる
+function eraseMove(p){
+  const a = cur.last || p, n = Math.max(1, Math.ceil(Math.hypot(p.x - a.x, p.y - a.y) / (ERASE_R * 0.6)));
+  for (let i = 1; i <= n; i++) eraseAt({ x: a.x + (p.x - a.x) * i / n, y: a.y + (p.y - a.y) * i / n });
+  cur.last = p; drawDraw();
+  dctx.save(); dctx.beginPath(); dctx.arc(p.x * S, p.y * S, ERASE_R * S, 0, 2 * Math.PI); dctx.lineWidth = 1.5; dctx.strokeStyle = cssv('--accent'); dctx.stroke(); dctx.restore();
+}
+const endStroke = e => {
+  if (!cur || e.pointerId !== cur.id) return;
+  if (cur.erase) { cur = null; drawDraw(); return; }
+  clearTimeout(cur.quiet); cur = null; scratchStop();
+  // ウォーミングアップは、ペンを離して少し待つと自動で採点する（「完了」を押さなくてよい）。
+  // すぐ続きを描き始めたら待ち直すので、途中でペンが離れても大丈夫。下書きペンの線だけでは進まない。
+  clearTimeout(warmT);
+  if (mode === 'warm' && state === 'drawing' && inked().length) warmT = setTimeout(() => {
+    // 手が触れただけの短い点では進まない（線の長さが、描く場所の幅の5%以上あるときだけ）
+    const len = inked().reduce((s, st) => s + st.slice(1).reduce((a, p, i) => a + Math.hypot(p.x - st[i].x, p.y - st[i].y), 0), 0);
+    if (state !== 'drawing' || cur || len < 0.05) return;
+    if (mode === 'warm') warmNext();
+  }, 600);
+};
+drawC.addEventListener('pointerup', endStroke);
+drawC.addEventListener('pointercancel', endStroke);
+
+// ---------- game ----------
+// 「紙に合わせて描く」：左に「見える範囲（枠）」とその中の四角、右に大きさの違う「紙」。
+// 紙に対して同じ大きさ・同じ位置になるように、拡大または縮小して描く。
+function genScaleTarget(){
+  for (;;) {
+    const fa = [1, 4/3, 3/4, 1.414, 1/1.414][Math.floor(Math.random() * 5)];   // 枠と紙の 横/縦（両者で同じ）
+    const stg = typeof curStage === 'number' ? STAGES[curStage] : {};
+    // 紙と見える範囲の大きさの差：ふつうは 1.15〜1.5倍、「大きく拡大・縮小」のステージは 1.6〜2倍
+    const bigL = rand(0.72, 0.92), smallL = bigL / (stg.big ? rand(1.6, 2.0) : rand(1.15, 1.5));
+    const dims = L => fa >= 1 ? { w: L, h: L / fa } : { w: L * fa, h: L };
+    const up = Math.random() < 0.5;                                             // true: 拡大して描く
+    const fr = dims(up ? smallL : bigL), pp = dims(up ? bigL : smallL), k = pp.w / fr.w;
+    const short = Math.min(fr.w, fr.h);
+    const ar = shape === 'semi' ? 2 : shape === 'tri' || POLY[shape] ? randRatio(0.45, 2.2) : randRatio(1/3, 3), long = rand(0.25, 0.75) * short;
+    const w = ar >= 1 ? long : long * ar, h = ar >= 1 ? long / ar : long;
+    if (Math.min(w, h) * Math.min(1, k) < 0.05) continue;
+    const ang = randAngle(), bb = tiltBox(w, h, ang);                           // 傾いた四角は、外枠（bb）で置き場所を決める
+    fr.x = rand(0.03, 0.97 - fr.w); fr.y = (1 - fr.h) / 2;                      // 見える範囲は、紙と上下の中央をそろえる（横の位置は毎回ずらす）
+    pp.x = (1 - pp.w) / 2; pp.y = (1 - pp.h) / 2;                               // 紙は中央
+    const m = 0.06 * short;
+    if (bb.w > fr.w - 2 * m - 0.01 || bb.h > fr.h - 2 * m - 0.01) continue;
+    const rx = rand(m + bb.w / 2, fr.w - m - bb.w / 2), ry = rand(m + bb.h / 2, fr.h - m - bb.h / 2);
+    const t = { shape, w, h, ang, cx: fr.x + rx, cy: fr.y + ry, fr, pp, k, tw: w * k, th: h * k, tcx: pp.x + rx * k, tcy: pp.y + ry * k };
+    // 四角以外の形も出せるように：三角は頂点の位置、角のある形は角の並びを決める
+    if (shape === 'tri') t.apex = rand(0, 1);
+    if (POLY[shape]) { const pd = POLY[shape](); t.poly = pd.pts || pd; t.corners = pd.pts ? (pd.corners || []) : pd; }
+    return t;
+  }
+}
+// 傾き（度）。画面上で時計回りが＋。傾いた四角だけ 8〜42度（左右どちらか）、ほかの形は 0
+const randAngle = () => isTilted(shape) ? (Math.random() < 0.5 ? -1 : 1) * rand(8, 42) : 0;
+// 縦横比（横 ÷ 縦）。円は 1
+const randRatio = (lo, hi) => shape === 'circle' ? 1 : Math.exp(rand(Math.log(lo), Math.log(hi)));
+// 幅 w・高さ h の四角を ang 度傾けたときの外枠の大きさ
+function tiltBox(w, h, ang){
+  const a = ang * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+  return { w: w * c + h * s, h: w * s + h * c };
+}
+// ── ウォーミングアップ：うすい線をなぞる。直線 → 弧 → 波 → S字 → 円 → 楕円 の順に10本 ──
+const WARM = ['横線', '縦線', '斜めの線', '斜めの線', '弧', '弧', '波線', 'S字', '円', '楕円', 'ジグザグ', 'うずまき'];
+const TRACE_TOL = 0.04;   // 最初のステージなので、気持ちよく続けられるよう少しやさしめ（0.028 は厳しすぎた）   // なぞりの厳しさ：小さいほど厳しい（単位は、描く場所の高さを1としたときの長さ）
+const WARM_HARD =['ジグザグ', '細かい波線', 'だんだん大きい波', 'うずまき', '角のうずまき', '8の字', 'ループ', '星', '大きな円', '大きな楕円'];
+let DW = 1;   // 描く場所の横幅（高さを1としたときの比）。ウォーミングアップは横いっぱいに広げるので 1 より大きくなる
+function genWarm(){
+  // 「なぞり（むずかしい）」は、曲がりや折れの多い線だけを出す
+  const list = typeof curStage === 'number' && STAGES[curStage].hard ? WARM_HARD : WARM;
+  const name = list[(round - 1) % list.length], N = 320, raw = [];
+  const P = (x, y) => raw.push({ x, y }), rad = d => d * Math.PI / 180;
+  const MW = DW * 0.9, MH = 0.86;   // 線を置いてよい範囲（横・縦）
+  if (name === '横線' || name === '縦線' || name === '斜めの線') {
+    // 腕全体を使う長い線。斜めの線は、範囲に収まるいちばん長い長さの 8〜10割
+    const a = rad(name === '横線' ? rand(-3, 3) : name === '縦線' ? 90 + rand(-3, 3) : (Math.random() < .5 ? -1 : 1) * rand(20, 60));
+    const L = Math.min(MW / Math.max(1e-6, Math.abs(Math.cos(a))), MH / Math.max(1e-6, Math.abs(Math.sin(a)))) * rand(0.8, 1);
+    for (let i = 0; i <= N; i++) { const t = (i / N - .5) * L; P(t * Math.cos(a), t * Math.sin(a)); }
+  } else if (name === '弧') {
+    // 横に大きく振る弧（楕円の上半分か下半分）
+    const rx = MW / 2 * rand(0.7, 1), ry = MH * rand(0.5, 0.9), up = Math.random() < .5 ? -1 : 1, span = rad(rand(130, 180)), a0 = (Math.PI - span) / 2;
+    for (let i = 0; i <= N; i++) { const t = a0 + span * i / N; P(rx * Math.cos(t), up * ry * Math.sin(t)); }
+  } else if (name === '波線') {
+    const L = MW * rand(0.85, 1), A = rand(0.12, 0.3), f = rand(1.5, 3.5);
+    for (let i = 0; i <= N; i++) P((i / N - .5) * L, A * Math.sin(2 * Math.PI * f * i / N));
+  } else if (name === 'S字') {
+    const sx = MW / 2 * rand(0.75, 1), sy = rand(0.2, 0.36) * (Math.random() < .5 ? -1 : 1);
+    const B = [[-sx, sy], [-sx * 0.1, sy * 2.2], [sx * 0.1, -sy * 2.2], [sx, -sy]];
+    for (let i = 0; i <= N; i++) { const t = i / N, u = 1 - t, k = [u*u*u, 3*u*u*t, 3*u*t*t, t*t*t]; P(k.reduce((s, v, j) => s + v * B[j][0], 0), k.reduce((s, v, j) => s + v * B[j][1], 0)); }
+  } else if (name === 'ジグザグ') {
+    const L = MW * rand(0.85, 1), A = rand(0.15, 0.32), n = Math.round(rand(4, 7));
+    for (let i = 0; i <= N; i++) { const u = i / N * n, k = Math.floor(u), f = u - k; P((i / N - .5) * L, A * ((k % 2 ? 1 - 2 * f : 2 * f - 1))); }
+  } else if (name === 'うずまき') {
+    const turns = rand(2.5, 3.5), R = MH / 2, dir = Math.random() < .5 ? -1 : 1;
+    for (let i = 0; i <= N; i++) { const u = i / N, t = dir * 2 * Math.PI * turns * u, r = R * (0.08 + 0.92 * u); P(r * Math.cos(t) * Math.min(1.6, MW / MH), r * Math.sin(t)); }
+  } else if (name === '細かい波線') {
+    const L = MW * rand(0.85, 1), A = rand(0.07, 0.12), f = rand(5, 8);
+    for (let i = 0; i <= N; i++) P((i / N - .5) * L, A * Math.sin(2 * Math.PI * f * i / N));
+  } else if (name === 'だんだん大きい波') {
+    const L = MW * rand(0.85, 1), A = rand(0.28, 0.4), f = rand(3, 5);
+    for (let i = 0; i <= N; i++) { const u = i / N; P((u - .5) * L, A * (0.12 + 0.88 * u) * Math.sin(2 * Math.PI * f * u)); }
+  } else if (name === '角のうずまき') {
+    // まん中から、右・下・左・上の順に、少しずつ長くなる直線でまわる
+    const D = [[1, 0], [0, 1], [-1, 0], [0, -1]], n = Math.round(rand(9, 12));
+    let x = 0, y = 0;
+    for (let k = 0; k < n; k++) {
+      const len = Math.floor(k / 2) + 1, [dx, dy] = D[k % 4];
+      for (let i = 0; i <= 12 * len; i++) P(x + dx * len * i / (12 * len), y + dy * len * i / (12 * len));
+      x += dx * len; y += dy * len;
+    }
+  } else if (name === '8の字') {
+    const a = MW / 2 * rand(0.75, 1), bb = MH / 2 * rand(0.7, 1);
+    for (let i = 0; i <= N; i++) { const t = 2 * Math.PI * i / N; P(a * Math.sin(t), bb * Math.sin(2 * t)); }
+  } else if (name === 'ループ') {
+    // 筆記体の「l」をつなげたような、輪をくり返す線
+    const L = MW * rand(0.8, 0.95), r = rand(0.16, 0.24), n = Math.round(rand(3, 5));
+    for (let i = 0; i <= N; i++) { const u = i / N, t = 2 * Math.PI * n * u; P((u - .5) * L + r * Math.sin(t), -r * Math.cos(t)); }
+  } else if (name === '星') {
+    // 5つの先がある星の外まわり（とがった角を10回曲がる）
+    const R = MH / 2, r2 = R * rand(0.4, 0.5), V = [];
+    for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? r2 : R; V.push([q * Math.cos(a), q * Math.sin(a)]); }
+    for (let k = 0; k < 10; k++) { const a = V[k], b = V[(k + 1) % 10]; for (let i = 0; i <= 20; i++) P(a[0] + (b[0] - a[0]) * i / 20, a[1] + (b[1] - a[1]) * i / 20); }
+  } else if (name === '大きな円' || name === '大きな楕円') {
+    const w = name === '大きな円' ? MH : MW, h = MH * (name === '大きな円' ? 1 : rand(0.8, 1));
+    for (let i = 0; i <= N; i++) { const t = 2 * Math.PI * i / N; P(w / 2 * Math.cos(t), h / 2 * Math.sin(t)); }
+  } else {
+    const w = name === '円' ? MH * rand(0.6, 1) : MW * rand(0.6, 1), h = name === '円' ? w : MH * rand(0.45, 0.95);
+    for (let i = 0; i <= N; i++) { const t = 2 * Math.PI * i / N; P(w / 2 * Math.cos(t), h / 2 * Math.sin(t)); }
+  }
+  // 範囲からはみ出すときは縮めて、描く場所の中央に置く
+  const b = boxOf(raw), k = Math.min(1, MW / (b.x1 - b.x0 || 1), MH / (b.y1 - b.y0 || 1));
+  const ox = DW / 2 - (b.x0 + b.x1) / 2 * k, oy = .5 - (b.y0 + b.y1) / 2 * k;
+  // 点の間隔をそろえる：長い線（うずまきなど）は点がまばらになり、線の上をなぞっても「離れている」と測られてしまうため
+  const pts = resampleOne(raw.map(p => ({ x: p.x * k + ox, y: p.y * k + oy })));
+  return { warm: true, name, pts, size: Math.max(b.x1 - b.x0, b.y1 - b.y0) * k };
+}
+// ══ 第1章「線」：線の長さ・等分・角度 ══
+// 形を描く前の、いちばん基本の「測る力」を1つずつ取り出して練習する。
+const seg2 = (a, b, n = 40) => Array.from({ length: n + 1 }, (_, i) => ({ x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n }));
+const dirOf = deg => ({ x: Math.cos(deg * Math.PI / 180), y: Math.sin(deg * Math.PI / 180) });
+const angDiff180 = (a, b) => ((a - b + 90) % 180 + 180) % 180 - 90;      // 線は180度回すと同じなので、−90〜90度でずれを測る
+const straightF = dev => Math.exp(-Math.max(0, dev - 0.012) / 0.04);     // 線が曲がっているほど小さくなる係数
+const straightMsg = dev => dev <= 0.012 ? '<span class="ok">まっすぐ！</span>' : '<span class="ng">線が曲がっている</span>';
+const BLUE = '<span style="color:var(--target)">青の点線</span>';
+// 点の集まりに、いちばん合う直線を当てはめる：中心・向き・長さ・曲がり具合・両端を返す
+function fitLine(pts){
+  if (pts.length < 2) return null;
+  let mx = 0, my = 0;
+  for (const p of pts) { mx += p.x; my += p.y; }
+  mx /= pts.length; my /= pts.length;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (const p of pts) { const dx = p.x - mx, dy = p.y - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+  const a = 0.5 * Math.atan2(2 * sxy, sxx - syy), c = Math.cos(a), s = Math.sin(a);
+  let lo = 1e9, hi = -1e9, bend = 0;
+  for (const p of pts) { const dx = p.x - mx, dy = p.y - my, u = dx * c + dy * s; lo = Math.min(lo, u); hi = Math.max(hi, u); bend += Math.abs(-dx * s + dy * c); }
+  const len = hi - lo;
+  if (len < 0.02) return null;
+  return { mx, my, ang: a * 180 / Math.PI, c, s, len, dev: bend / pts.length / len, a: { x: mx + c * lo, y: my + s * lo }, b: { x: mx + c * hi, y: my + s * hi } };
+}
+function resampleOne(s){
+  const out = [s[0]];
+  for (let i = 1; i < s.length; i++) {
+    const a = s[i-1], b = s[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.004));
+    for (let k = 1; k <= n; k++) out.push({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n });
+  }
+  return out;
+}
+const pathLen = s => s.slice(1).reduce((a, p, i) => a + Math.hypot(p.x - s[i].x, p.y - s[i].y), 0);
+// 描いた線を「角でつながった2本の直線」として読み取る：角の位置、2本それぞれの向きと長さ、開き（度）を返す。
+// 2回に分けて描いたときは長い2本を使い、ひと筆で描いたときは、いちばん折れ曲がっている所で2本に分ける。
+function twoLines(){
+  const ss = inked().map(resampleOne).filter(s => s.length >= 2);
+  const long = ss.filter(s => pathLen(s) >= 0.05).sort((p, q) => pathLen(q) - pathLen(p));
+  let A, B;
+  if (long.length >= 2) { A = long[0]; B = long[1]; }
+  else {
+    const all = ss.flat();
+    if (all.length < 8) return null;
+    const p0 = all[0], p1 = all[all.length - 1], dx = p1.x - p0.x, dy = p1.y - p0.y, L = Math.hypot(dx, dy) || 1e-9;
+    let bi = 0, bd = -1;
+    all.forEach((p, i) => { const d = Math.abs((p.x - p0.x) * dy - (p.y - p0.y) * dx) / L; if (d > bd) { bd = d; bi = i; } });
+    if (bi < 3 || bi > all.length - 4) return null;
+    A = all.slice(0, bi + 1); B = all.slice(bi);
+  }
+  const f1 = fitLine(A), f2 = fitLine(B);
+  if (!f1 || !f2) return null;
+  const den = f1.c * f2.s - f1.s * f2.c;
+  let V = null;
+  if (Math.abs(den) < 0.05) {          // ほぼ平行：いちばん近い端どうしの真ん中を角とする
+    let best = 1e9;
+    for (const p of [f1.a, f1.b]) for (const q of [f2.a, f2.b]) { const d = Math.hypot(p.x - q.x, p.y - q.y); if (d < best) { best = d; V = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }; } }
+  } else {                             // 2本の直線の交点を角とする
+    const t = ((f2.mx - f1.mx) * f2.s - (f2.my - f1.my) * f2.c) / den;
+    V = { x: f1.mx + f1.c * t, y: f1.my + f1.s * t };
+  }
+  const ray = f => {                   // 角から遠いほうの端へ向かう向き
+    const far = Math.hypot(f.a.x - V.x, f.a.y - V.y) > Math.hypot(f.b.x - V.x, f.b.y - V.y) ? f.a : f.b;
+    const d = Math.hypot(far.x - V.x, far.y - V.y) || 1e-9;
+    return { far, len: d, ux: (far.x - V.x) / d, uy: (far.y - V.y) / d, deg: Math.atan2(far.y - V.y, far.x - V.x) * 180 / Math.PI };
+  };
+  const r1 = ray(f1), r2 = ray(f2);
+  const ang = Math.acos(Math.max(-1, Math.min(1, r1.ux * r2.ux + r1.uy * r2.uy))) * 180 / Math.PI;
+  return { V, r1, r2, ang, dev: (f1.dev + f2.dev) / 2 };
+}
+// 角でつながった2本の線のお手本を作る。角には、赤い扇形の印を付ける（「見るのは開きだけ」と伝えるため）
+function genCorner(theta, la, lb, a1 = rand(0, 360)){
+  let P = [{ x: la * dirOf(a1).x, y: la * dirOf(a1).y }, { x: 0, y: 0 }, { x: lb * dirOf(a1 + theta).x, y: lb * dirOf(a1 + theta).y }];
+  let b = boxOf(P);
+  const k = Math.min(1, 0.84 / Math.max(b.x1 - b.x0, b.y1 - b.y0));        // 画面に収まらないときは全体を縮める
+  la *= k; lb *= k; P = P.map(p => ({ x: p.x * k, y: p.y * k })); b = boxOf(P);
+  const ox = (b.x0 + b.x1) / 2, oy = (b.y0 + b.y1) / 2, bw = b.x1 - b.x0, M = 0.06;
+  const rel = P.map(p => ({ x: p.x - ox, y: p.y - oy }));                   // 外枠の中心から見た3点（端・角・端）
+  const cx = rand(bw / 2 + M, 1 - bw / 2 - M);
+  const V = { x: rel[1].x + cx, y: rel[1].y + 0.5 }, r = Math.min(0.09, la * 0.4, lb * 0.4);   // 扇形の印：角を中心に、2本の線の間を結ぶ弧
+  const arc = Array.from({ length: 25 }, (_, i) => { const d = dirOf(a1 + theta * i / 24); return { x: V.x + d.x * r, y: V.y + d.y * r }; });
+  return { shape, theta, la, lb, a1, rel, refLines: [{ pts: rel.map(p => ({ x: p.x + cx, y: p.y + 0.5 })) }, { pts: arc, w: 4, c: '--accent' }] };
+}
+const GEN = {
+  // 線の長さ：横・縦・斜めの線を1本。同じ長さで引く
+  len(){
+    const r = Math.random(), ang = r < .4 ? 0 : r < .7 ? 90 : (Math.random() < .5 ? -1 : 1) * rand(20, 70);
+    const len = rand(0.25, 0.75), d = dirOf(ang), bw = Math.abs(d.x) * len, M = 0.06, cx = rand(bw / 2 + M, 1 - bw / 2 - M);
+    return { shape, len, ang, refLines: [{ pts: [{ x: cx - d.x * len / 2, y: .5 - d.y * len / 2 }, { x: cx + d.x * len / 2, y: .5 + d.y * len / 2 }] }] };
+  },
+  // 等分：描く場所に線が1本ある。まん中や、3等分・4等分の区切りに印をつける
+  div(){
+    const r = Math.random(), ang = r < .6 ? 0 : r < .8 ? 90 : (Math.random() < .5 ? -1 : 1) * rand(20, 50);
+    const L = rand(0.5, 0.8), d = dirOf(ang);
+    const A = { x: .5 - d.x * L / 2, y: .5 - d.y * L / 2 }, B = { x: .5 + d.x * L / 2, y: .5 + d.y * L / 2 };   // A は左端（縦線なら上端）
+    // 「2等分」のステージはまん中だけ、「3・4等分」のステージは3分の1・4分の1などだけを出す
+    const many = typeof curStage === 'number' && STAGES[curStage].parts === 34;
+    const F = many ? [[1, 3], [2, 3], [1, 4], [3, 4]] : [[1, 2]];
+    const [k, n] = F[Math.floor(Math.random() * F.length)];
+    // 左のお手本：同じ向きの短い棒に、等分の目盛りと、印をつける所（赤）を描いた図
+    const R = 0.6, ra = { x: .5 - d.x * R / 2, y: .5 - d.y * R / 2 }, nrm = { x: -d.y, y: d.x };
+    const tick = (f, h) => { const c = { x: ra.x + d.x * R * f, y: ra.y + d.y * R * f }; return [{ x: c.x - nrm.x * h, y: c.y - nrm.y * h }, { x: c.x + nrm.x * h, y: c.y + nrm.y * h }]; };
+    const refLines = [{ pts: [ra, { x: ra.x + d.x * R, y: ra.y + d.y * R }] }];
+    for (let i = 0; i <= n; i++) refLines.push({ pts: tick(i / n, 0.03), w: 2, c: '--muted' });
+    refLines.push({ pts: tick(k / n, 0.07), w: 5, c: '--accent' });
+    return { shape, A, B, L, frac: k / n, k, n, vertical: ang === 90, baseLines: [{ pts: [A, B] }], refLines };
+  },
+  // 角度：2本の線の「開き」だけを写す（向きと長さは自由）
+  // 「角度（水平・垂直から）」では、1本目の線が必ず水平か垂直になる（傾きの基準があるので、開きを測りやすい）
+  ang(){
+    const axis = typeof curStage === 'number' && STAGES[curStage].axis;
+    if (!axis) return genCorner(rand(20, 160), rand(0.3, 0.5), rand(0.3, 0.5));
+    const th = rand(20, 160) * (Math.random() < .5 ? 1 : -1);   // もう1本が、どちら側に開くかも毎回変える
+    const t = genCorner(Math.abs(th), rand(0.3, 0.5), rand(0.3, 0.5), th > 0 ? [0, 90, 180, 270][Math.floor(Math.random() * 4)] : [0, 90, 180, 270][Math.floor(Math.random() * 4)] - Math.abs(th));
+    t.axis = true;
+    return t;
+  }
+};
+// 線の章の「やること」：[大きな1行, 補足の1行]
+const NEW_HINT = {
+  len: () => ['同じ長さの線を、1本引こう', '場所は自由'],
+  div: () => target.n === 2 ? ['線のまん中に、印をつけよう', '短い線か点でOK']
+    : [`${target.n}等分の、${target.vertical ? '上' : '左'}から${target.k}つ目に印をつけよう`, '左のお手本の、赤い印の所'],
+  ang: () => target.axis ? ['同じ開きで、線を2本引こう', '1本は水平か垂直。そこから、もう1本がどれだけ開いているかを見る']
+    : ['同じ開きで、線を2本引こう', '見るのは赤い印の「開き」だけ。向きと長さは自由']
+};
+const NEW_CAP = { len: 'ここに、同じ長さの線を引く', div: 'この線に、印をつける', ang: 'ここに、同じ開きで線を2本引く' };
+const EVAL = {
+  // 線の長さ：長さのずれで採点。5%のずれで約85点、10%で約73点。向きが大きく違う・線が曲がっていると下がる
+  len(sp){
+    const f = fitLine(sp);
+    if (!f) return { miss: true, score: 0 };
+    const e = Math.log(f.len / target.len), ae = angDiff180(f.ang, target.ang);
+    const score = Math.round(100 * Math.exp(-Math.abs(e) / 0.3) * straightF(f.dev) * Math.exp(-Math.max(0, Math.abs(ae) - 8) / 30));
+    // 正解の長さの線は、描いた線の「描き始めの端」にそろえて、すぐ横に並べる。長い・短いが、もう一方の端で見て分かる。
+    // （以前は線の点の重心を中心に置いていたので、線を描き足したり戻ったりすると、正解の線が横にずれて見えた）
+    const s0 = sp[0], near = Math.hypot(s0.x - f.a.x, s0.y - f.a.y) <= Math.hypot(s0.x - f.b.x, s0.y - f.b.y);
+    const st = near ? f.a : f.b, dir = near ? 1 : -1, o = 0.014;
+    const p0 = { x: st.x - f.s * o, y: st.y + f.c * o };
+    return { kind: 'len', score, ds: score, bias: e,
+      overlay: [[p0, { x: p0.x + dir * f.c * target.len, y: p0.y + dir * f.s * target.len }]],
+      detail: `長さ：${sideMsg(e)}` + (Math.abs(ae) > 8 ? `　<span class="ng">向きが ${Math.round(Math.abs(ae))}° ずれ</span>` : '') + `　${straightMsg(f.dev)}　${BLUE} = 正解の長さ` };
+  },
+  // 等分：印の位置のずれ（線の長さに対する割合）で採点。1%で約90点、2%で約82点、3%で約74点、5%で約61点
+  div(sp){
+    let mx = 0, my = 0;
+    for (const p of sp) { mx += p.x; my += p.y; }
+    mx /= sp.length; my /= sp.length;
+    const { A, B, L, frac } = target, ux = (B.x - A.x) / L, uy = (B.y - A.y) / L;
+    const t = ((mx - A.x) * ux + (my - A.y) * uy) / L, perp = Math.abs(-(mx - A.x) * uy + (my - A.y) * ux) / L, err = t - frac;
+    // 3等分・4等分は、まん中を取るより難しいので、2等分より少しゆるく採点する（1%で約93点、3%で約79点、5%で約68点）
+    const tol = target.n > 2 ? 0.13 : 0.1;
+    const score = Math.round(100 * Math.exp(-Math.abs(err) / tol) * Math.exp(-Math.max(0, perp - 0.08) / 0.1));
+    const p = Math.round(err * 100), side = target.vertical ? (err > 0 ? '下' : '上') : (err > 0 ? '右' : '左');
+    const c = { x: A.x + ux * L * frac, y: A.y + uy * L * frac }, h = 0.06;
+    return { kind: 'div', score, ds: score, bias: err,
+      overlay: [[{ x: c.x + uy * h, y: c.y - ux * h }, { x: c.x - uy * h, y: c.y + ux * h }]],
+      detail: '印の位置：' + (Math.abs(p) < 1 ? '<span class="ok">ぴったり！</span>' : `<span class="ng">${side}に ${Math.abs(p)}% ずれ</span>（線の長さに対して）`)
+        + (perp > 0.08 ? '　<span class="ng">線から離れている</span>' : '') + `　${BLUE} = 正解` };
+  },
+  // 角度：2本の線の開きのずれ（度）で採点。3度で約85点、6度で約72点、12度で約51点
+  ang(){
+    const t = twoLines();
+    if (!t) return { miss: true, score: 0 };
+    const d = t.ang - target.theta, score = Math.round(100 * Math.exp(-Math.abs(d) / 18) * straightF(t.dev));
+    // 正解の見せ方：描いた線の1本を基準としてそのままにして、もう1本を正しい開きの向きに置き直す。
+    // 「水平・垂直から」のステージでは、水平か垂直に近いほうの線を基準にする（お手本の基準の線と見比べやすい）
+    const offAxis = r => { const m = ((r.deg % 90) + 90) % 90; return Math.min(m, 90 - m); };
+    const [base, other] = target.axis && offAxis(t.r2) < offAxis(t.r1) ? [t.r2, t.r1] : [t.r1, t.r2];
+    const sgn = Math.sign(base.ux * other.uy - base.uy * other.ux) || 1, u = dirOf(base.deg + sgn * target.theta);
+    return { kind: 'ang', score, ds: score, bias: d,
+      overlay: [[base.far, t.V, { x: t.V.x + u.x * other.len, y: t.V.y + u.y * other.len }]],
+      detail: '開き：' + (Math.abs(d) < 2 ? '<span class="ok">ぴったり！</span>' : `<span class="ng">${Math.round(Math.abs(d))}° ${d > 0 ? '広い' : '狭い'}</span>`)
+        + `（お手本 ${Math.round(target.theta)}° → あなた ${Math.round(t.ang)}°）　${straightMsg(t.dev)}　${BLUE} = 正解の開き` };
+  }
+};
+// ══ 組み合わせ：2つ以上の形を、大きさと位置関係を保ったまま写す ══
+// 実際の絵でいちばん大事な「ものとものの関係（大きさの比・すき間・上下左右のずれ）」を見る練習。
+const KIND_NAME = { rect: '四角', circle: '円', tri: '三角', ellipse: '楕円' };
+// 1つの形の輪郭を、細かい点の並びにする（中心 ox, oy）
+function itemOutline(it, ox, oy){
+  const pts = [], STEP = 0.005, edge = (a, b) => { const n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP)); for (let k = 0; k < n; k++) pts.push({ x: a[0] + (b[0] - a[0]) * k / n, y: a[1] + (b[1] - a[1]) * k / n }); };
+  if (it.kind === 'circle' || it.kind === 'ellipse') {
+    const n = Math.max(60, Math.round(Math.PI * (it.w + it.h) / 2 / STEP));
+    for (let i = 0; i < n; i++) { const t = 2 * Math.PI * i / n; pts.push({ x: ox + it.w / 2 * Math.cos(t), y: oy + it.h / 2 * Math.sin(t) }); }
+  } else {
+    const V = it.kind === 'tri' ? [[ox - it.w / 2, oy + it.h / 2], [ox + it.w / 2, oy + it.h / 2], [ox + (it.apex - .5) * it.w, oy - it.h / 2]]
+      : [[ox - it.w / 2, oy - it.h / 2], [ox + it.w / 2, oy - it.h / 2], [ox + it.w / 2, oy + it.h / 2], [ox - it.w / 2, oy + it.h / 2]];
+    V.forEach((a, i) => edge(a, V[(i + 1) % V.length]));
+  }
+  return pts;
+}
+// 形を順に並べる：2つ目は1つ目の横か上下に、3つ目は2つ目の（別の向きの）となりに、すき間をあけて置く。重なりは作らない
+function genMulti(kinds){
+  for (;;) {
+    const its = kinds.map(k => { const long = rand(0.16, 0.38), ar = k === 'circle' ? 1
+        : k === 'ellipse' ? Math.exp((Math.random() < .5 ? -1 : 1) * rand(Math.log(1.4), Math.log(2.2)))   // 楕円は、円と見分けがつく細長さにする
+        : Math.exp(rand(Math.log(.5), Math.log(2)));
+      return { kind: k, w: ar >= 1 ? long : long * ar, h: ar >= 1 ? long / ar : long, apex: rand(0.15, 0.85), x: 0, y: 0 }; });
+    let horiz = Math.random() < 0.6;
+    for (let i = 1; i < its.length; i++) {
+      const a = its[i - 1], b = its[i], g = rand(0.03, 0.14), sgn = Math.random() < .5 ? -1 : 1;
+      if (horiz) { b.x = a.x + sgn * ((a.w + b.w) / 2 + g); b.y = a.y + rand(-0.5, 0.5) * Math.max(a.h, b.h) * 0.7; }
+      else { b.y = a.y + sgn * ((a.h + b.h) / 2 + g); b.x = a.x + rand(-0.5, 0.5) * Math.max(a.w, b.w) * 0.7; }
+      horiz = !horiz;
+    }
+    const hit = (a, b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 0.025 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + 0.025;
+    if (its.some((a, i) => its.some((b, j) => j > i + 1 && hit(a, b)))) continue;    // となりどうし以外が近すぎる並びはやり直す
+    let x0 = Math.min(...its.map(t => t.x - t.w / 2)), x1 = Math.max(...its.map(t => t.x + t.w / 2)), y0 = Math.min(...its.map(t => t.y - t.h / 2)), y1 = Math.max(...its.map(t => t.y + t.h / 2));
+    const k = Math.min(1, 0.84 / Math.max(x1 - x0, y1 - y0)), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    for (const t of its) { t.x = (t.x - mx) * k; t.y = (t.y - my) * k; t.w *= k; t.h *= k; }   // 全体が収まるよう縮め、全体の外枠の中心を原点にする
+    if (its.some(t => Math.min(t.w, t.h) < 0.07)) continue;
+    const GW = (x1 - x0) * k, GH = (y1 - y0) * k, M = 0.05, cx = rand(GW / 2 + M, 1 - GW / 2 - M);
+    // 呼び方：2つのときは「左の四角・右の円」のように場所で、3つのときは形の名前で呼ぶ
+    if (its.length === 2) { const side = Math.abs(its[0].x - its[1].x) >= Math.abs(its[0].y - its[1].y) ? ['左', '右'] : ['上', '下'], first = side[0] === '左' ? its[0].x < its[1].x : its[0].y < its[1].y;
+      its[0].name = (first ? side[0] : side[1]) + 'の' + KIND_NAME[its[0].kind]; its[1].name = (first ? side[1] : side[0]) + 'の' + KIND_NAME[its[1].kind]; }
+    else if (new Set(kinds).size === kinds.length) its.forEach(t => { t.name = KIND_NAME[t.kind]; });
+    else {   // 同じ形が複数あるとき：広がりの大きい向きに並べて、場所で呼ぶ
+      const hz = GW >= GH, ord = [...its].sort((a, b) => hz ? a.x - b.x : a.y - b.y), lab = hz ? ['左', 'まん中', '右'] : ['上', 'まん中', '下'];
+      ord.forEach((t, i) => { t.name = lab[i] + 'の' + KIND_NAME[t.kind]; });
+    }
+    return { shape, items: its, GW, GH, refLines: its.map(t => { const o = itemOutline(t, cx + t.x, 0.5 + t.y); return { pts: [...o, o[0]], fill: true }; }) };
+  }
+}
+// 入れ子：大きい四角の中に、円が1つ入っている。中の形の大きさと、中での場所を写す
+function genNest(){
+  const long = rand(0.42, 0.7), ar = Math.exp(rand(Math.log(.65), Math.log(1.55)));
+  const out = { kind: 'rect', w: ar >= 1 ? long : long * ar, h: ar >= 1 ? long / ar : long, x: 0, y: 0, name: '外の四角' };
+  const dia = rand(0.3, 0.55) * Math.min(out.w, out.h), mx = out.w / 2 - dia / 2 - 0.035, my = out.h / 2 - dia / 2 - 0.035;
+  const inn = { kind: 'circle', w: dia, h: dia, x: rand(-mx, mx), y: rand(-my, my), name: '中の円' };
+  const M = 0.05, cx = rand(out.w / 2 + M, 1 - out.w / 2 - M), its = [out, inn];
+  return { shape, nest: true, items: its, GW: out.w, GH: out.h,
+    refLines: its.map((t, i) => { const o = itemOutline(t, cx + t.x, 0.5 + t.y); return { pts: [...o, o[0]], fill: !i }; }) };
+}
+// 採点：正解の形のまとまりを、描いたまとまりの中心に重ね、正解の線からの距離で決める（形・大きさ・位置関係のどれがずれても距離が増える）。
+// 内訳は、描いた線を「いちばん近い正解の形」ごとに分けて、それぞれの大きさと、形どうしの間隔を調べる。
+function evalMulti(sp){
+  if (sp.length < 12) return { miss: true, score: 0 };
+  const b = boxOf(sp), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, its = target.items;
+  const outs = its.map(it => itemOutline(it, cx + it.x, cy + it.y)), all = outs.flat();
+  let d = Math.max(lineGap(sp, all), lineGap(all, sp)); const L = (target.GW + target.GH) / 2 * 0.8;
+  let ds = Math.round(100 * Math.exp(-Math.max(0, d - LINE_FREE) / (LINE_FIX + LINE_PROP * L)));
+  // 形が1つ足りないとき：残りの形だけで重ねた方がずっとよく合うなら、その形は「描けていない」と伝える
+  if (d > 0.01) {
+    let best = null;
+    its.forEach((_, k) => {
+      const rest = its.filter((_, i) => i !== k);
+      const x0 = Math.min(...rest.map(r => r.x - r.w / 2)), x1 = Math.max(...rest.map(r => r.x + r.w / 2));
+      const y0 = Math.min(...rest.map(r => r.y - r.h / 2)), y1 = Math.max(...rest.map(r => r.y + r.h / 2));
+      const o = rest.flatMap(r => itemOutline(r, cx + r.x - (x0 + x1) / 2, cy + r.y - (y0 + y1) / 2));
+      const dd = Math.max(lineGap(sp, o), lineGap(o, sp));
+      if (!best || dd < best.dd) best = { k, dd };
+    });
+    if (best.dd < d * 0.4) {
+      const parts = its.map((it, i) => `${it.name}：` + (i === best.k ? '<span class="ng">描けていない</span>' : '描けている'));
+      return { kind: 'multi', score: Math.min(ds, 40), ds, d, L, bias: 0, overlay: outs.map(o => [...o, o[0]]),
+        detail: `形が1つ足りない（<b>${its[best.k].name}</b>）。全部の形を描こう<br>内訳　${parts.join('　')}` };
+    }
+  }
+  // 1本の線は、たいてい1つの形を描いている。線ごとに「いちばん近い正解の形」を点の多数決で決め、
+  // 7割以上が同じ形ならその線を丸ごとその形に入れる（となりの形に近づいた部分を取り違えないため）。一筆で複数描いた線は点ごとに分ける
+  let groups = its.map(() => []);
+  const near = p => { let bi = 0, bd = 1e9;
+    outs.forEach((o, i) => { let m = 1e9; for (const q of o) { const dd = (p.x - q.x) ** 2 + (p.y - q.y) ** 2; if (dd < m) m = dd; } if (m < bd) { bd = m; bi = i; } });
+    return bi; };
+  for (const st of inked()) {
+    const v = st.map(near), cnt = its.map((_, i) => v.filter(x => x === i).length), top = cnt.indexOf(Math.max(...cnt));
+    if (cnt[top] >= st.length * 0.7) groups[top].push(...st); else st.forEach((p, i) => groups[v[i]].push(p));
+  }
+  // 線ごとに分けた結果、線のない形が出たら（一筆で2つ描いた場合など）、点ごとに分け直す
+  if (groups.some(g => g.length < 8)) { groups = its.map(() => []); for (const p of inked().flat()) groups[near(p)].push(p); }
+  const parts = [], cen = [];
+  its.forEach((it, i) => {
+    if (groups[i].length < 8) { parts.push(`${it.name}：<span class="ng">描けていない</span>`); cen.push(null); return; }
+    const g = boxOf(groups[i]), p = sidePct(Math.log(Math.sqrt(((g.x1 - g.x0) * (g.y1 - g.y0)) / (it.w * it.h))));
+    parts.push(`${it.name}：` + (Math.abs(p) < 3 ? '<span class="ok">ぴったり</span>' : `<span class="ng">${Math.abs(p)}% ${p > 0 ? '大きい' : '小さい'}</span>`));
+    cen.push({ x: (g.x0 + g.x1) / 2, y: (g.y0 + g.y1) / 2 });
+  });
+  // 形ごとのずれ：いちばんずれている形のずれも点数に入れる（形が多いと、1つの大きなずれが全体の平均に埋もれてしまうため）
+  const WORST = 0.8;
+  its.forEach((it, i) => { if (cen[i]) d = Math.max(d, WORST * Math.max(lineGap(groups[i], outs[i]), lineGap(outs[i], groups[i]))); });
+  ds = Math.round(100 * Math.exp(-Math.max(0, d - LINE_FREE) / (LINE_FIX + LINE_PROP * L)));
+  const lack = cen.some(c => !c), score = lack ? Math.min(ds, 40) : ds;   // 描いていない形があるときは、合格にしない
+  // 形どうしの間隔（中心から中心まで）。3つあるときは、いちばんずれている組を伝える
+  let gapE = 0;
+  if (target.nest) {   // 入れ子：中の形が、外の形の中でどちらにどれだけずれているか
+    if (cen[0] && cen[1]) {
+      const ex = (cen[1].x - cen[0].x) - (its[1].x - its[0].x), ey = (cen[1].y - cen[0].y) - (its[1].y - its[0].y);
+      const q = Math.round(Math.hypot(ex, ey) / Math.min(its[0].w, its[0].h) * 100), dir = Math.abs(ex) >= Math.abs(ey) ? (ex > 0 ? '右' : '左') : (ey > 0 ? '下' : '上');
+      parts.push('中の円の場所：' + (q < 3 ? '<span class="ok">ぴったり</span>' : `<span class="ng">${dir}に ${q}% ずれ</span>`));
+    }
+    return { kind: 'multi', nest: true, score, ds, d, L, bias: 0, overlay: outs.map(o => [...o, o[0]]),
+      detail: `線のずれ：${BLUE}（正解）から平均 <b>${(d / L * 100).toFixed(1)}%</b>（全体の大きさに対して）<br>内訳　${parts.join('　')}` };
+  }
+  for (let i = 0; i < its.length; i++) for (let j = i + 1; j < its.length; j++) if (cen[i] && cen[j]) {
+    const e = Math.log(Math.hypot(cen[i].x - cen[j].x, cen[i].y - cen[j].y) / Math.hypot(its[i].x - its[j].x, its[i].y - its[j].y));
+    if (Math.abs(e) > Math.abs(gapE)) gapE = e;
+  }
+  const gp = sidePct(gapE);
+  parts.push('形どうしの間隔：' + (Math.abs(gp) < 3 ? '<span class="ok">ぴったり</span>' : `<span class="ng">${Math.abs(gp)}% ${gp > 0 ? '広い' : 'せまい'}</span>`));
+  return { kind: 'multi', score, ds, d, L, bias: gapE, overlay: outs.map(o => [...o, o[0]]),
+    detail: `線のずれ：${BLUE}（正解）から平均 <b>${(d / L * 100).toFixed(1)}%</b>（全体の大きさに対して）<br>内訳　${parts.join('　')}` };
+}
+Object.assign(GEN, { m2r: () => genMulti(['rect', 'rect']), mrc: () => genMulti(Math.random() < .5 ? ['rect', 'circle'] : ['circle', 'rect']), m3: () => genMulti(['rect', 'circle', 'tri'].sort(() => Math.random() - .5)) });
+const shuf = a => a.sort(() => Math.random() - .5);
+Object.assign(GEN, { m2c: () => genMulti(['circle', 'circle']), mrt: () => genMulti(shuf(['rect', 'tri'])), mce: () => genMulti(shuf(['circle', 'ellipse'])),
+  min: genNest, m3r: () => genMulti(['rect', 'rect', 'rect']), m4: () => genMulti(shuf(['rect', 'circle', 'tri', 'ellipse'])) });
+for (const k of Object.keys(GEN)) if (/^m(2|3|4|r|c|in)/.test(k)) { EVAL[k] = evalMulti; NEW_CAP[k] = 'ここに、同じ並びで描く（同じ大きさで）'; }
+Object.assign(NEW_HINT, {
+  m2c: () => ['2つの円を、同じ並びで描こう', '大きさの違いと、2つの間のすき間を見る'],
+  mrt: () => ['四角と三角を、同じ並びで描こう', '三角のてっぺんが、四角のどのあたりの高さに来るかを見る'],
+  mce: () => ['円と楕円を、同じ並びで描こう', '楕円の細長さと、円との大きさの比を見る'],
+  min: () => ['四角と、その中の円を描こう', '円が四角の中のどこにあるか。まわりのすき間を比べる'],
+  m3r: () => ['3つの四角を、同じ並びで描こう', 'それぞれの大きさの比と、上下左右のずれを見る'],
+  m4:  () => ['4つの形を、同じ並びで描こう', '先に全体のまとまりの形をつかんでから、1つずつ描く']
+});
+Object.assign(NEW_HINT, {
+  m2r: () => ['2つの四角を、同じ並びで描こう', '大きさ・すき間・上下左右のずれも、お手本と同じに'],
+  mrc: () => ['四角と円を、同じ並びで描こう', '大きさの比と、2つの間のすき間を見る'],
+  m3:  () => ['3つの形を、同じ並びで描こう', '1つずつではなく、全体のまとまりを見てから描く']
+});
+Object.assign(NEW_CAP, { m2r: 'ここに、同じ並びで描く（同じ大きさで）', mrc: 'ここに、同じ並びで描く（同じ大きさで）', m3: 'ここに、同じ並びで描く（同じ大きさで）' });
+// ══ 立体：立方体・直方体・円柱・円すい・四角すい（見えている線だけを描く）══
+// 線の折れ点を並べたもの（1本ずつ）を作り、全体の外枠の中心を原点にそろえる。奥行きは、ななめ上へ同じ向き・同じ長さでずらして表す。
+function solidLines(kind){
+  const sg = Math.random() < .5 ? 1 : -1, arc = (cx, cy, rx, ry, a0, a1) => { const o = []; for (let i = 0; i <= 40; i++) { const t = a0 + (a1 - a0) * i / 40; o.push([cx + rx * Math.cos(t), cy + ry * Math.sin(t)]); } return o; };
+  if (kind === 'cube' || kind === 'cuboid') {
+    let w = rand(0.28, 0.4), h = w;
+    if (kind === 'cuboid') { const ar = Math.exp((Math.random() < .5 ? -1 : 1) * rand(Math.log(1.35), Math.log(2))); w = ar >= 1 ? rand(0.36, 0.5) : rand(0.36, 0.5) * ar; h = w / ar; }
+    const m = Math.min(w, h), dx = sg * m * rand(0.3, 0.5), dy = -m * rand(0.25, 0.45), x = dx > 0 ? w : 0;   // x：奥の面が見える側の辺
+    return [[[0, 0], [w, 0], [w, h], [0, h], [0, 0]],                         // 0：手前の四角
+      [[0, 0], [dx, dy]], [[w, 0], [w + dx, dy]], [[x, h], [x + dx, h + dy]],   // 1〜3：奥へ向かう3本（同じ角度・同じ長さ）
+      [[dx, dy], [w + dx, dy]], [[x + dx, dy], [x + dx, h + dy]]];            // 4・5：奥の辺（上と横）
+  }
+  if (kind === 'cyl') { const r = rand(0.13, 0.2), h = rand(0.3, 0.48), ry = r * rand(0.3, 0.5);
+    return [arc(0, 0, r, ry, 0, 2 * Math.PI), [[-r, 0], [-r, h], ...arc(0, h, r, ry, Math.PI, 0), [r, 0]]]; }   // 上の楕円／左の辺→底の手前の弧→右の辺
+  if (kind === 'cone') { const r = rand(0.14, 0.22), h = rand(0.32, 0.5), ry = r * rand(0.28, 0.45);
+    return [[[-r, h], [0, 0], [r, h]], arc(0, h, r, ry, Math.PI, 0)]; }
+  const flip = P => sg > 0 ? P : P.map(l => l.map(([x, y]) => [-x, y]));   // 半分の確率で左右を逆にする
+  if (kind === 'lcyl') { const r = rand(0.12, 0.18), h = rand(0.3, 0.46), ry = r * rand(0.3, 0.5);   // 横に寝かせた円柱：立てた円柱の縦と横を入れ替える
+    return flip([arc(0, 0, r, ry, 0, 2 * Math.PI), [[-r, 0], [-r, h], ...arc(0, h, r, ry, Math.PI, 0), [r, 0]]].map(l => l.map(([x, y]) => [y, x]))); }
+  if (kind === 'cup') { const up = Math.random() < .5, r1 = rand(0.15, 0.22), r2 = r1 * rand(0.5, 0.72), h = rand(0.28, 0.44), k = rand(0.28, 0.45), rt = up ? r1 : r2, rb = up ? r2 : r1;   // 上と下で太さが違う円柱（コップ・バケツ）
+    return [arc(0, 0, rt, rt * k, 0, 2 * Math.PI), [[-rt, 0], [-rb, h], ...arc(0, h, rb, rb * k, Math.PI, 0), [rt, 0]]]; }
+  if (kind === 'prism') { const w = rand(0.3, 0.42), h = rand(0.26, 0.4), ax = w * rand(0.3, 0.6), dx = w * rand(0.3, 0.5), dy = -w * rand(0.2, 0.35);   // 三角柱：手前の三角と、奥へ向かう面
+    return flip([[[0, h], [w, h], [ax, 0], [0, h]], [[ax, 0], [ax + dx, dy], [w + dx, h + dy], [w, h]]]); }
+  if (kind === 'hexp') { const r = rand(0.17, 0.24), ry = r * rand(0.35, 0.5), h = rand(0.24, 0.4), a0 = rand(-Math.PI / 10, Math.PI / 10), v = i => [r * Math.cos(a0 + i * Math.PI / 3), ry * Math.sin(a0 + i * Math.PI / 3)];   // 六角柱：上の六角形、手前に見える縦の辺、底の手前の辺
+    const V = [0, 1, 2, 3, 4, 5].map(v), top = [...V, V[0]], front = V.filter(p => p[1] > 0);
+    const L = V.reduce((m, p) => p[0] < m[0] ? p : m), R = V.reduce((m, p) => p[0] > m[0] ? p : m), ed = [...new Set([L, ...front, R])].sort((a, b) => a[0] - b[0]);
+    return [top, ...ed.map(p => [p, [p[0], p[1] + h]]), ed.map(p => [p[0], p[1] + h])]; }
+  if (kind === 'hut') { const w = rand(0.26, 0.36), h = rand(0.3, 0.42), r = h * rand(0.35, 0.5), dx = w * rand(0.45, 0.75), dy = -w * rand(0.2, 0.35);   // 家：手前の五角形、横の壁、屋根
+    return flip([[[0, h], [w, h], [w, r], [w / 2, 0], [0, r], [0, h]], [[w, h], [w + dx, h + dy], [w + dx, r + dy], [w / 2 + dx, dy], [w / 2, 0]], [[w, r], [w + dx, r + dy]]]); }
+  if (kind === 'lblock') { const w = rand(0.36, 0.46), h = rand(0.3, 0.4), a = w * rand(0.38, 0.55), b = h * rand(0.4, 0.58), dx = w * rand(0.25, 0.4), dy = -w * rand(0.2, 0.32);   // 段のあるブロック：手前のL字と、2段の上の面・横の面
+    const P = flip([[[0, 0], [a, 0], [a, b], [w, b], [w, h], [0, h], [0, 0]], [[0, 0], [dx, dy], [a + dx, dy], [a, 0]],
+      [[a + dx, dy], [a + dx, b + dy], [w + dx, b + dy], [w, b]], [[w + dx, b + dy], [w + dx, h + dy], [w, h]],
+      [[0, h], [0, 0], [dx, dy], [a + dx, dy], [a + dx, b + dy], [w + dx, b + dy], [w + dx, h + dy], [w, h], [0, h]]]);
+    P.sil = P.pop();   // 外側の輪郭（段のところがへこんでいるので、別に持っておく）
+    return P; }
+  // 四角すい：底の手前の辺と横の辺、てっぺんから3つの角へ
+  const w = rand(0.3, 0.44), h = rand(0.3, 0.46), dx = w * rand(0.3, 0.5), dy = -w * rand(0.18, 0.3), px = (w + dx) / 2;
+  const P = [[[0, h], [w, h], [w + dx, h + dy]], [[0, h], [px, 0], [w, h]], [[px, 0], [w + dx, h + dy]]];
+  return sg > 0 ? P : P.map(l => l.map(([x, y]) => [-x, y]));
+}
+const SOLID_NAME = { cube: '立方体', cuboid: '直方体', cyl: '円柱', cone: '円すい', pyr: '四角すい', prism: '三角柱', lcyl: '円柱', cup: '形', hexp: '六角柱', hut: '家', lblock: 'ブロック' };
+// 折れ線を細かい点の並びにする
+function densify(pl, ox, oy){
+  const o = [];
+  for (let i = 0; i < pl.length - 1; i++) { const a = pl[i], b = pl[i + 1], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.005));
+    for (let k = 0; k < n; k++) o.push({ x: ox + a[0] + (b[0] - a[0]) * k / n, y: oy + a[1] + (b[1] - a[1]) * k / n }); }
+  const e = pl[pl.length - 1]; o.push({ x: ox + e[0], y: oy + e[1] });
+  return o;
+}
+function genSolid(kind){
+  const raw = solidLines(kind), xs = raw.flat().map(p => p[0]), ys = raw.flat().map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  const lines = raw.map(l => l.map(([x, y]) => [x - mx, y - my])), GW = x1 - x0, GH = y1 - y0, cx = rand(GW / 2 + 0.06, 1 - GW / 2 - 0.06);
+  const sil = (raw.sil || hullOf(raw.flat())).map(([x, y]) => [x - mx, y - my]);   // 外側の輪郭（アウトラインのステージで使う）
+  const t = { shape, solid: kind, lines, sil, GW, GH, refLines: lines.map(l => ({ pts: densify(l, cx, 0.5) })) };
+  // 「順番に」のステージで見せる下絵：全体の枠と、外側の輪郭
+  t.guideRef = [{ pts: densify([[-GW / 2, -GH / 2], [GW / 2, -GH / 2], [GW / 2, GH / 2], [-GW / 2, GH / 2], [-GW / 2, -GH / 2]], cx, 0.5), grp: 'outer' }, { pts: densify(sil, cx, 0.5), grp: 'sil' }];
+  if (kind === 'cube' || kind === 'cuboid') {   // 箱：手前の四角が枠のどこまでを占めるかを区切る、縦と横の線
+    const fx = lines[0].map(p => p[0]), fy = lines[0].map(p => p[1]), top = Math.min(...fy), vx = Math.min(...fx) < -GW / 2 + 1e-6 ? Math.max(...fx) : Math.min(...fx);
+    t.guideRef.push({ pts: densify([[-GW / 2, top], [GW / 2, top]], cx, 0.5), grp: 'front' }, { pts: densify([[vx, -GH / 2], [vx, GH / 2]], cx, 0.5), grp: 'front' });
+  }
+  if (['cyl', 'cup', 'cone'].includes(kind)) {   // 丸い立体は、下絵の補助線（全体の枠・楕円の枠・中心線）も持っておく
+    t.gparts = roundParts(t);
+    t.guideRef = Object.entries(t.gparts).flatMap(([grp, ls]) => ls.map(l => ({ pts: densify(l, cx, 0.5), grp })));
+  }
+  return t;
+}
+// 丸い立体の補助線：outer＝全体の枠、boxes＝楕円がぴったり入る長方形、centres＝縦の中心軸と、楕円ごとの横の中心線
+function roundParts(t){
+  const w = t.GW / 2, h = t.GH / 2, rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]], els = [];
+  if (t.solid === 'cone') { const a = t.lines[0][0]; els.push({ cy: a[1], rx: Math.abs(a[0]), ry: Math.max(...t.lines[1].map(p => p[1])) - a[1] }); }
+  else { const top = t.lines[0], xs = top.map(p => p[0]), ys = top.map(p => p[1]), s = t.lines[1];
+    els.push({ cy: (Math.min(...ys) + Math.max(...ys)) / 2, rx: (Math.max(...xs) - Math.min(...xs)) / 2, ry: (Math.max(...ys) - Math.min(...ys)) / 2 },
+      { cy: s[1][1], rx: Math.abs(s[1][0]), ry: Math.max(...s.map(p => p[1])) - s[1][1] }); }
+  return { outer: [rect(-w, -h, w, h)], boxes: els.map(e => rect(-e.rx, e.cy - e.ry, e.rx, e.cy + e.ry)), centres: [[[0, -h], [0, h]], ...els.map(e => [[-e.rx, e.cy], [e.rx, e.cy]])] };
+}
+// 点の集まりを外からぐるっと囲む線（へこみのない輪郭）を返す。最後の点は最初の点と同じ
+function hullOf(P){
+  const p = [...P].sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), half = pts => { const h = [];
+    for (const q of pts) { while (h.length >= 2 && cr(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop(); h.push(q); } h.pop(); return h; };
+  const h = [...half(p), ...half([...p].reverse())];
+  return [...h, h[0]];
+}
+// ── アウトライン：立体の「外側の輪郭」だけを描く。中の線は描かない（全体の大きさと形を、1つのかたまりとして見る練習）──
+function evalSil(sp){
+  if (sp.length < 12) return { miss: true, score: 0 };
+  // 枠が出ているときは、枠の位置を基準に採点する（枠の中での角の場所を見る練習なので）
+  const b = boxOf(sp), cx = target.framed ? 0.5 : (b.x0 + b.x1) / 2, cy = target.framed ? 0.5 : (b.y0 + b.y1) / 2, out = densify(target.sil, cx, cy);
+  const d = Math.max(lineGap(sp, out), lineGap(out, sp)), L = (target.GW + target.GH) / 2;
+  const ds = Math.round(100 * Math.exp(-Math.max(0, d - LINE_FREE) / (LINE_FIX + LINE_PROP * L)));
+  const ew = Math.log((b.x1 - b.x0) / target.GW), eh = Math.log((b.y1 - b.y0) / target.GH);
+  const one = (nm, e, big, small) => { const p = sidePct(e); return `${nm}：` + (Math.abs(p) < 3 ? '<span class="ok">ぴったり</span>' : `<span class="ng">${Math.abs(p)}% ${p > 0 ? big : small}</span>`); };
+  // 中の線まで描いていないか：輪郭から離れた所にある線の割合を調べる
+  let inner = 0; for (const p of sp) { let m = 1e9; for (const q of out) { const dd = (p.x - q.x) ** 2 + (p.y - q.y) ** 2; if (dd < m) m = dd; } if (Math.sqrt(m) > 0.06 * L + 0.02) inner++; }
+  const note = inner > sp.length * 0.12 ? '　<span class="ng">中の線は描かなくてOK（外側だけ）</span>' : '';
+  return { kind: 'sil', score: ds, ds, d, L, bias: (ew + eh) / 2, overlay: [out],
+    detail: `線のずれ：${BLUE}（正解の輪郭）から平均 <b>${(d / L * 100).toFixed(1)}%</b>（全体の大きさに対して）<br>内訳　${one('全体の横幅', ew, '広い', 'せまい')}　${one('全体の高さ', eh, '高い', '低い')}${note}` };
+}
+// ── 内側だけ：描く場所に正解の輪郭が出ている。その中に、面の境目の線だけを足す（輪郭を基準に、中の線の出どころと向きを見る練習）──
+const nearD = (p, Q) => { let m = 1e9; for (const q of Q) { const dd = (p.x - q.x) ** 2 + (p.y - q.y) ** 2; if (dd < m) m = dd; } return Math.sqrt(m); };
+function genInner(kinds){
+  for (;;) {
+    const t = genSolid(pick(kinds)), silPts = densify(t.sil, 0.5, 0.5);
+    // 立体の線を辺1本ずつに分け、輪郭と重ならない部分だけを「中の線」として残す（曲線は1本のまま）
+    const edges = t.lines.flatMap(l => l.length > 20 ? [l] : l.slice(0, -1).map((p, i) => [p, l[i + 1]]));
+    t.inner = edges.map(e => densify(e, 0.5, 0.5).filter(p => nearD(p, silPts) > 0.01)).filter(e => e.length >= 8);
+    if (!t.inner.length) continue;
+    t.baseLines = [{ pts: silPts, w: 3, c: '--muted' }];
+    return t;
+  }
+}
+function evalInner(sp){
+  const silPts = densify(target.sil, 0.5, 0.5), all = target.inner.flat();
+  const mine = sp.filter(p => nearD(p, silPts) > 0.012);   // 輪郭をなぞった線は数えない
+  if (mine.length < 6) return { miss: true, score: 0 };
+  let d = Math.max(lineGap(mine, all), lineGap(all, mine)); const L = (target.GW + target.GH) / 2;
+  let lack = 0;
+  for (const e of target.inner) {
+    const len = Math.hypot(e[e.length - 1].x - e[0].x, e[e.length - 1].y - e[0].y);
+    d = Math.max(d, Math.min(1.25, Math.max(0.8, 0.8 * Math.sqrt(0.2 / Math.max(len, 0.04)))) * lineGap(e, mine));
+    if (e.filter(p => nearD(p, mine) > 0.04).length > e.length * 0.5) lack++;   // 半分以上の所で近くに線がなければ、その線は描けていない
+  }
+  const ds = Math.round(100 * Math.exp(-Math.max(0, d - LINE_FREE) / (LINE_FIX + LINE_PROP * L)));
+  const n = target.inner.length;
+  return { kind: 'inner', score: ds, ds, d, L, bias: 0, overlay: target.inner,
+    detail: `線のずれ：${BLUE}（正解の中の線）から平均 <b>${(d / L * 100).toFixed(1)}%</b><br>内訳　中の線は <b>${n}本</b>：` +
+      (lack ? `<span class="ng">${lack}本が足りないか、大きくずれている</span>` : '<span class="ok">全部描けている</span>') };
+}
+// ── 補助線：下絵で最初に引く線（全体の枠・中心軸・楕円の横の軸）を描いて採点する ──
+// 枠は、立体がぴったり収まる長方形。丸い立体は、それに加えて中心軸と、楕円のいちばん幅の広い所を通る横線
+function genGuide(kinds, round){
+  const t = genSolid(pick(kinds)), w = t.GW / 2, h = t.GH / 2, g = [[[-w, -h], [w, -h], [w, h], [-w, h], [-w, -h]]];
+  if (round) {
+    g.push(...t.gparts.boxes, ...t.gparts.centres);   // 楕円の枠と、中心線
+    // 丸い立体は、どこに引くかが分かりにくいので、お手本にも細い赤線で見せる
+    const ox = t.refLines[0].pts[0].x - t.lines[0][0][0];
+    t.refLines.push(...g.map(l => ({ pts: densify(l, ox, 0.5), w: 1.5, c: '--accent' })));
+  }
+  t.guide = g;
+  return t;
+}
+function evalGuide(sp){
+  if (sp.length < 12) return { miss: true, score: 0 };
+  const b = boxOf(sp), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, outs = target.guide.map(l => densify(l, cx, cy)), all = outs.flat();
+  let d = Math.max(lineGap(sp, all), lineGap(all, sp)); const L = (target.GW + target.GH) / 2;
+  let lack = 0;
+  for (const l of target.guide) for (let i = 0; i < l.length - 1; i++) {
+    const e = densify([l[i], l[i + 1]], cx, cy);
+    d = Math.max(d, 0.8 * lineGap(e, sp));
+    if (e.filter(p => nearD(p, sp) > 0.05).length > e.length * 0.5) lack++;
+  }
+  const ds = Math.round(100 * Math.exp(-Math.max(0, d - LINE_FREE) / (LINE_FIX + LINE_PROP * L)));
+  const ew = Math.log((b.x1 - b.x0) / target.GW), eh = Math.log((b.y1 - b.y0) / target.GH);
+  const one = (nm, e, big, small) => { const p = sidePct(e); return `${nm}：` + (Math.abs(p) < 3 ? '<span class="ok">ぴったり</span>' : `<span class="ng">${Math.abs(p)}% ${p > 0 ? big : small}</span>`); };
+  return { kind: 'guide', score: ds, ds, d, L, bias: (ew + eh) / 2, overlay: outs,
+    detail: `線のずれ：${BLUE}（正解の補助線）から平均 <b>${(d / L * 100).toFixed(1)}%</b>（全体の大きさに対して）<br>内訳　${one('枠の横幅', ew, '広い', 'せまい')}　${one('枠の高さ', eh, '高い', '低い')}` +
+      (lack ? `　<span class="ng">${lack}本が足りないか、大きくずれている</span>` : '') };
+}
+const pick = a => a[Math.floor(Math.random() * a.length)];
+Object.assign(GEN, { gdA: () => genGuide(['cube', 'cuboid', 'prism', 'pyr', 'hexp', 'hut', 'lblock', 'cyl', 'cone', 'cup']), gdB: () => genGuide(['cyl', 'cone', 'cup'], true) });
+for (const k of ['gdA', 'gdB']) EVAL[k] = evalGuide;
+NEW_CAP.gdA = 'ここに、立体がぴったり入る枠を描く（同じ大きさで）'; NEW_CAP.gdB = 'ここに、赤い補助線だけを描く（同じ大きさで）';
+Object.assign(NEW_HINT, {
+  gdA: () => ['立体がぴったり入る「枠」を描こう', '立体は描かない。いちばん上・下・左・右に出ている所を通る長方形。縦と横、どちらが長い？'],
+  gdB: () => ['補助線を描こう（全体の枠 → 楕円の枠 → 中心線）', 'お手本の赤い線だけを描く。楕円の枠は、楕円がぴったり入る横長の長方形。その高さが、楕円のつぶれ具合']
+});
+Object.assign(GEN, { inA: () => genInner(['cube', 'cuboid']), inB: () => genInner(['cyl', 'cup', 'lcyl']), inC: () => genInner(['prism', 'pyr', 'hexp', 'hut', 'lblock']) });
+for (const k of ['inA', 'inB', 'inC']) { EVAL[k] = evalInner; NEW_CAP[k] = '輪郭の中に、足りない線を描く'; }
+Object.assign(NEW_HINT, {
+  inA: () => ['輪郭の中に、足りない線を描こう', '中の線は、輪郭の角から出ている。どの角から、どこへ向かうかを見る'],
+  inB: () => ['輪郭の中に、足りない線を描こう', '楕円の手前側のカーブ。両端は輪郭のどこにつながる？'],
+  inC: () => ['輪郭の中に、足りない線を描こう', '中の線は、輪郭の角から出ている。奥行きの線どうしは平行']
+});
+// 描く場所には、前のステージで練習した「全体の枠」がうすく出ている。その枠を基準に輪郭を取る
+const genSil = kinds => { const t = genSolid(pick(kinds)), w = t.GW / 2, h = t.GH / 2;
+  t.framed = true; t.baseLines = [{ pts: densify([[-w, -h], [w, -h], [w, h], [-w, h], [-w, -h]], 0.5, 0.5), w: 1.5, c: '--draft' }];
+  return t; };
+Object.assign(GEN, { silA: () => genSil(['cube', 'cuboid']), silB: () => genSil(['cyl', 'cone', 'cup', 'lcyl']), silC: () => genSil(['prism', 'pyr', 'hexp', 'hut', 'lblock']) });
+for (const k of ['silA', 'silB', 'silC']) { EVAL[k] = evalSil; NEW_CAP[k] = 'うすい枠の中に、外側の輪郭だけを描く'; NEW_HINT[k] = () => ['枠の中に、外側の輪郭だけを描こう', '中の線は描かない。輪郭の角が、枠の辺のどのあたりに触れるかを見て、角を順につなぐ']; }
+// 採点：正解の線を、描いた絵の外枠の中心に重ね、正解の線からの距離で決める。内訳は、全体の横幅と高さ
+function evalSolid(sp){
+  if (sp.length < 12) return { miss: true, score: 0 };
+  const b = boxOf(sp), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, outs = target.lines.map(l => densify(l, cx, cy)), all = outs.flat();
+  let d = Math.max(lineGap(sp, all), lineGap(all, sp)); const L = (target.GW + target.GH) / 2;
+  // 正解の線を辺1本ずつに分け、どれか1本でも近くに描いた線がなければ点を下げる（短い辺の描き忘れが、全体の平均に埋もれないように）
+  for (const l of target.lines) for (let i = 0; i < l.length - 1; i++) {
+    const len = Math.hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]);
+    if (len < 0.04) continue;   // 曲線を作る細かい区切りは飛ばす
+    // 短い辺は、描き忘れても両どなりの線が近くにあるぶん距離が小さく出るので、重みを少し上げる
+    d = Math.max(d, Math.min(1.25, Math.max(0.8, 0.8 * Math.sqrt(0.2 / len))) * lineGap(densify([l[i], l[i + 1]], cx, cy), sp));
+  }
+  for (const o of outs) d = Math.max(d, 0.8 * lineGap(o, sp));
+  const ds = Math.round(100 * Math.exp(-Math.max(0, d - LINE_FREE) / (LINE_FIX + LINE_PROP * L)));
+  const ew = Math.log((b.x1 - b.x0) / target.GW), eh = Math.log((b.y1 - b.y0) / target.GH);
+  const one = (nm, e, big, small) => { const p = sidePct(e); return `${nm}：` + (Math.abs(p) < 3 ? '<span class="ok">ぴったり</span>' : `<span class="ng">${Math.abs(p)}% ${p > 0 ? big : small}</span>`); };
+  return { kind: 'solid', score: ds, ds, d, L, bias: (ew + eh) / 2, overlay: outs,
+    detail: `線のずれ：${BLUE}（正解）から平均 <b>${(d / L * 100).toFixed(1)}%</b>（全体の大きさに対して）<br>内訳　${one('全体の横幅', ew, '広い', 'せまい')}　${one('全体の高さ', eh, '高い', '低い')}` };
+}
+for (const k of Object.keys(SOLID_NAME)) { GEN[k] = () => genSolid(k); EVAL[k] = evalSolid; NEW_CAP[k] = `ここに同じ${SOLID_NAME[k]}を描く（同じ大きさで）`; }
+Object.assign(NEW_HINT, {
+  cube:   () => ['同じ立方体を描こう', '手前の四角を描いてから、奥へ向かう3本を同じ角度・同じ長さで'],
+  cuboid: () => ['同じ直方体を描こう', '手前の四角の縦と横の比を先に決める。奥行きの線は3本とも平行に'],
+  cyl:    () => ['同じ円柱を描こう', '上の楕円のつぶれ具合を見る。底のカーブも同じ丸みで'],
+  cone:   () => ['同じ円すいを描こう', 'てっぺんは、底のまん中の真上。底のカーブの丸みも見る'],
+  pyr:    () => ['同じ四角すいを描こう', '底の角3つと、てっぺんの場所を先に決める'],
+  prism:  () => ['同じ三角柱を描こう', '手前の三角を描いてから、奥へ向かう線を平行に'],
+  lcyl:   () => ['横になった円柱を描こう', '手前の楕円は縦長。長い2本の線は平行に'],
+  cup:    () => ['同じ形を描こう', '上と下で太さが違う。楕円の幅の比を見る'],
+  hexp:   () => ['同じ六角柱を描こう', '上の六角形を先に。縦の線はどれも同じ長さ'],
+  hut:    () => ['同じ家を描こう', '手前の壁と屋根を描いてから、奥へ向かう線を平行に'],
+  lblock: () => ['段のあるブロックを描こう', '手前のL字を先に。奥行きの線はどれも同じ角度・同じ長さ']
+});
+// ══ 角の位置で決まる形：ひし形・台形・平行四辺形・自由な三角 ══
+// 角の位置は、外枠（幅×高さ）の中での場所（−0.5〜0.5）で表す。幅と高さは、四角と同じように別に決める。
+const POLY = {
+  // ひし形：上下左右のまん中に角がある
+  dia: () => [[0, -.5], [.5, 0], [0, .5], [-.5, 0]],
+  // 台形：上の辺が下の辺より短い（半分の確率で上下を逆にする）。上の辺の左右の引っこみ方は別々に決める
+  trap: () => { const a = rand(.08, .35), b = rand(.08, .35), f = Math.random() < .5 ? 1 : -1; return [[-.5, .5 * f], [.5, .5 * f], [.5 - b, -.5 * f], [-.5 + a, -.5 * f]]; },
+  // 平行四辺形：上の辺が、横幅の15〜40%だけ左右どちらかにずれている
+  para: () => { const s = rand(.15, .4); return Math.random() < .5 ? [[-.5, .5], [.5 - s, .5], [.5, -.5], [-.5 + s, -.5]] : [[-.5 + s, .5], [.5, .5], [.5 - s, -.5], [-.5, -.5]]; },
+  // 自由な三角：どの辺も水平とは限らない。細すぎる三角（いちばん小さい角が25度未満）は出さない
+  gtri: () => {
+    for (;;) {
+      const P = [[rand(-1, 1), rand(-1, 1)], [rand(-1, 1), rand(-1, 1)], [rand(-1, 1), rand(-1, 1)]];
+      const xs = P.map(p => p[0]), ys = P.map(p => p[1]), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
+      if (w < .3 || h < .3) continue;
+      const Q = P.map(([x, y]) => [(x - Math.min(...xs)) / w - .5, (y - Math.min(...ys)) / h - .5]);
+      const ang = i => { const a = Q[i], b = Q[(i + 1) % 3], c = Q[(i + 2) % 3], u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - a[0], c[1] - a[1]];
+        return Math.acos((u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v))) * 180 / Math.PI; };
+      if (Math.min(ang(0), ang(1), ang(2)) < 25) continue;
+      // 底辺がほぼ水平なものは「三角」のステージと同じになるので、ここでは出さない
+      if (Q.some((a, i) => { const b = Q[(i + 1) % 3]; return Math.abs(a[1] - b[1]) < .12; })) continue;
+      return Q;
+    }
+  }
+};
+// ── いろいろな形 ──
+// 点の並びを、外枠いっぱい（−0.5〜0.5）に合わせ直す。曲線は、細かい点の並びで表す
+function normBox(P){
+  const xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - y0 || 1;
+  return P.map(([x, y]) => [(x - x0) / w - .5, (y - y0) / h - .5]);
+}
+const flipX = P => P.map(([x, y]) => [-x, y]), flipY = P => P.map(([x, y]) => [x, -y]), turn = P => P.map(([x, y]) => [y, x]);
+const coin = () => Math.random() < .5;
+const curve = (fn, n = 96, from = 0, to = 2 * Math.PI) => Array.from({ length: n + 1 }, (_, i) => fn(from + (to - from) * i / n));
+Object.assign(POLY, {
+  // 直角三角形：直角が、左下・右下・左上・右上のどこかに来る
+  rtri: () => { let P = [[-.5, .5], [.5, .5], [-.5, -.5]]; if (coin()) P = flipX(P); if (coin()) P = flipY(P); return P; },
+  // たこ形：いちばん幅の広い所が、まん中より上にある
+  kite: () => { const k = rand(.22, .4); return [[0, -.5], [.5, -.5 + k], [0, .5], [-.5, -.5 + k]]; },
+  // 家の形：四角の上に、三角の屋根
+  house: () => { const r = rand(.3, .5); return [[-.5, .5], [.5, .5], [.5, -.5 + r], [0, -.5], [-.5, -.5 + r]]; },
+  // 六角形
+  hex: () => [[-.5, 0], [-.25, -.5], [.25, -.5], [.5, 0], [.25, .5], [-.25, .5]],
+  // 矢印：上下左右のどれかを向く
+  arrow: () => {
+    const t = rand(.3, .45), hl = rand(.35, .5);
+    let P = [[-.5, -t / 2], [.5 - hl, -t / 2], [.5 - hl, -.5], [.5, 0], [.5 - hl, .5], [.5 - hl, t / 2], [-.5, t / 2]];
+    if (coin()) P = flipX(P); if (coin()) P = turn(P); return P;
+  },
+  // 十字
+  plus: () => { const a = rand(.28, .4) / 2; return [[-a, -.5], [a, -.5], [a, -a], [.5, -a], [.5, a], [a, a], [a, .5], [-a, .5], [-a, a], [-.5, a], [-.5, -a], [-a, -a]]; },
+  // 星：とがった先が5つ
+  star: () => { const r = rand(.38, .48), P = []; for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? r : 1; P.push([q * Math.cos(a), q * Math.sin(a)]); } return normBox(P); },
+  // 半円：平らな辺が下（半分の確率で上）
+  semi: () => { let P = curve(t => [Math.cos(t), Math.sin(t)], 64, Math.PI, 2 * Math.PI), C = [[-1, 0], [1, 0]]; const all = normBox([...P, ...C]); P = all.slice(0, P.length); C = all.slice(P.length);
+    return coin() ? { pts: P, corners: C } : { pts: flipY(P), corners: flipY(C) }; },
+  // アーチ：四角の上が、丸くなっている
+  arch: () => { const r = rand(.3, .5), P = [[-.5, .5], [-.5, -.5 + r], ...curve(t => [.5 * Math.cos(t), -.5 + r + r * Math.sin(t)], 48, Math.PI, 2 * Math.PI), [.5, .5]]; return { pts: P, corners: [[-.5, .5], [.5, .5]] }; },
+  // 卵形：上が細く、下がふくらんでいる（半分の確率で逆さ）
+  egg: () => { const k = rand(.18, .3), P = normBox(curve(t => [Math.cos(t) * (1 + k * Math.sin(t)), Math.sin(t)])); return { pts: coin() ? P : flipY(P), corners: [] }; },
+  // しずく：上がとがっている（半分の確率で逆さ）
+  drop: () => { const P = normBox(curve(t => [Math.sin(t) * Math.pow(Math.sin(t / 2), 1.5), -Math.cos(t)])), up = coin(); return { pts: up ? P : flipY(P), corners: [[0, up ? -.5 : .5]] }; },
+  // ハート
+  heart: () => { const P = normBox(curve(t => [16 * Math.pow(Math.sin(t), 3), -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))]));
+    const top = P.reduce((a, p) => Math.abs(p[0]) < Math.abs(a[0]) && p[1] < 0 ? p : a, [9, 0]); return { pts: P, corners: [[0, .5], [0, top[1]]] }; }
+});
+Object.assign(SHAPE_NAME, { rtri: '直角三角形', kite: 'たこ形', house: '家の形', hex: '六角形', arrow: '矢印', plus: '十字', star: '星', semi: '半円', arch: 'アーチ', egg: '卵形', drop: 'しずく', heart: 'ハート' });
+// 角の場所の呼び方（外枠の中での位置から）
+function cornerName([x, y]){
+  const hx = x < -.17 ? '左' : x > .17 ? '右' : '', vy = y < -.17 ? '上' : y > .17 ? '下' : '';
+  return (hx + vy) || 'まん中';
+}
+// 斜めの線：15〜75度（左右どちらか）の線を1本。同じ角度で線を引く練習
+function genLine(){
+  const ang = (Math.random() < 0.5 ? -1 : 1) * rand(15, 75), len = rand(0.4, 0.7), bb = tiltBox(len, 0, ang), M = 0.05;
+  return { shape, w: len, h: 0, ang, cx: rand(bb.w / 2 + M, 1 - bb.w / 2 - M), cy: 0.5 };
+}
+function genTarget(){
+  if (mode === 'warm' || mode === 'trace') return genWarm();   // trace は、同じ線をなぞって採点する
+  if (mode === 'scale') return genScaleTarget();
+  if (shape === 'line') return genLine();
+  if (GEN[shape]) return GEN[shape]();
+  for (;;) {
+    const stg = typeof curStage === 'number' ? STAGES[curStage] : {};
+    // 横 / 縦（円は 1:1。三角や角のある形は、極端に平たいものを出さない。「細長い四角」は 2.8倍以上の差だけを出す）
+    const ar = stg.sq ? 1 : shape === 'semi' ? 2   // 正方形は 1:1、半円は 横2：縦1（縦に伸ばすと半円でなくなるため）
+      : stg.thin ? (Math.random() < .5 ? rand(2.8, 4.5) : 1 / rand(2.8, 4.5))
+      : shape === 'tri' || POLY[shape] ? randRatio(0.45, 2.2) : randRatio(0.25, 4);
+    const long = rand(0.3, 0.82);
+    let w = ar >= 1 ? long : long * ar, h = ar >= 1 ? long / ar : long;
+    // 動かす目的は「真横に高さを写す」のを防ぐこと。縦に必ず大きく動けるよう、動くときは高さを抑える
+    const moving = moveOn && !reduceMotion;
+    // 傾いた四角は、傾けたあとの外枠（bb）が画面に収まるように大きさを決める
+    const ang = randAngle();
+    let bb = tiltBox(w, h, ang);
+    const fit = Math.min(1, 0.86 / Math.max(bb.w, bb.h), moving ? 0.6 / bb.h : 1);
+    w *= fit; h *= fit; bb = tiltBox(w, h, ang);
+    // お手本の位置は毎回ずらす（画面の端からの距離で写せないように）
+    const M = 0.05;
+    if (Math.min(w, h) < 0.08) continue;
+    // 止まっているお手本は、上下の中央に置く（横の位置だけ毎回ずらす）。動くときは moveRef が上下の位置を決める
+    const t = { shape, w, h, ang, cx: rand(bb.w / 2 + M, 1 - bb.w / 2 - M), cy: 0.5 };
+    if (shape === 'tri') t.apex = rand(0, 1);
+    // 形の点の並び（poly）と、ずれを調べる「角」（corners）。角だけでできた形は、点の並びがそのまま角になる
+    if (POLY[shape]) { const pd = POLY[shape](); t.poly = pd.pts || pd; t.corners = pd.pts ? (pd.corners || []) : pd; }
+    // 記憶：形は「描く場所」に5秒だけ出て消える。消えた場所にそのまま描くので、場所も毎回変える
+    if (mode === 'memory') { t.cy = rand(bb.h / 2 + M, 1 - bb.h / 2 - M); t.fixed = true; }
+    // 「上下に動く」を選ぶと、お手本がゆっくり上下に動く（レベルが上がるほど少し速く、最大2.5倍）
+    if (moving) {
+      const v = 0.04;   // 1秒あたりの速さ（画面の幅を1として）
+      const axis = (len) => {
+        const lo = len / 2 + M, hi = 1 - len / 2 - M, a = Math.min(0.15, (hi - lo) / 2);
+        return a < 0.02 ? null : { b: rand(lo + a, hi - a), a, w: v / a, p: rand(0, Math.PI * 2) };
+      };
+      // 動くのは縦だけ（真横に高さを写すのを防ぐのが目的。横にも動かすと見づらいだけだった）
+      t.my = axis(bb.h); t.t0 = performance.now();
+      t.move = !!t.my;
+      moveRef(t, t.t0);
+    }
+    return t;
+  }
+}
+let moveOn = false;   // お手本を上下に動かすか（上部の「お手本」で選ぶ）
+function moveRef(t, now){
+  const s = (now - t.t0) / 1000;
+  if (t.my) t.cy = t.my.b + t.my.a * Math.sin(t.my.w * s + t.my.p);
+}
+// 描いている間だけ動かす。採点が出たら、その場で止まる
+(function refLoop(now){
+  if (target && target.move && (state === 'drawing' || state === 'preview')) { moveRef(target, now); drawRef(); }
+  requestAnimationFrame(refLoop);
+})(performance.now());
+function runTimer(sec, cb){
+  cancelAnimationFrame(raf);
+  const bar = $('timerBar'), t0 = performance.now(), dur = sec * 1000;
+  const tick = now => {
+    const f = Math.min(1, (now - t0) / dur);
+    bar.style.width = (100 * (1 - f)) + '%';
+    if (f >= 1) cb(); else raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+}
+function startGame(){
+  audio(); startSound(); loadVoices();
+  mode = $('mode').value; limit = +$('time').value; guide = +$('guide').value; shape = $('shape').value;
+  moveOn = $('move').value === '1' && (mode === 'look' || mode === 'memory');
+  hint = hintApplies() ? $('hint').value : 'none';
+  round = 0; results = []; combo = 0; maxCombo = 0; sessionXP = 0;
+  lowStreak = 0; pendingTip = null; tipTurn = 0;
+  const sc = mode === 'scale';
+  document.body.classList.toggle('scale', sc);
+  document.body.classList.toggle('warm', mode === 'warm' || mode === 'trace');   // なぞるときは、左のお手本の場所を隠す
+  const memHere = mode === 'memory' && !MEM_TASK[shape];     // 形の記憶：形を描く場所に出すので、左は隠す（線の記憶は、左にお手本を出す）
+  document.body.classList.toggle('solo', memHere);
+  layout();                                                  // ウォーミングアップかどうかで、描く場所の広さが変わる
+  $('capRef').textContent = sc ? '見ているもの（枠 ＝ 見える範囲）' : 'お手本';
+  $('capDraw').textContent = mode === 'warm' || mode === 'trace' ? 'うすい線をなぞる' : memHere ? `${curStg().sec || 5}秒見て覚える → 消えた場所に、そのまま描く`
+    : shape === 'line' ? 'ここに、同じ角度の線を引く（長さと場所は自由）' : NEW_CAP[shape] ? NEW_CAP[shape] : sc ? '紙（紙に対して同じ大きさ・同じ位置に描く）' : `ここに同じ${SHAPE_NAME[shape]}を描く（同じ大きさで）`;
+  $('summary').style.display = 'none'; $('comboHud').textContent = '';
+  ROUNDS = EVAL[shape] === evalMulti || EVAL[shape] === evalSolid ? 5 : 10;   // 1枚に時間がかかる章（組み合わせ・立体）は、問題数を半分にする
+  buildProg(mode === 'warm' ? WARM.length : ROUNDS);
+  nextRound();
+}
+function resetRoundFx(){
+  seq++; ovK = 1; voiceStop();
+  $('stamp').className = 'stamp'; $('comboPop').className = '';
+  $('cwrap').classList.remove('shake');
+}
+function nextRound(){
+  resetRoundFx();
+  round++;
+  if (mode === 'warm') {
+    // ウォーミングアップは採点も終わりもない：10本ごとに進み具合の表示を新しくして、線の種類をくり返す
+    if (round > WARM.length) return warmDone();   // 全種類を1回ずつなぞったら終わり
+    target = genTarget(); strokes = []; cur = null; last = null;
+    setDraft(false);
+    $('round').textContent = `${round} / ${WARM.length}`;
+    const s = seg_(round); if (s) s.classList.add('cur');
+    $('big').innerHTML = '';
+    state = 'drawing'; redraw(); beginDraw();
+    return;
+  }
+  if (round > ROUNDS) return showSummary();
+  target = genTarget(); strokes = []; cur = null; last = null;
+  setDraft(firstDraft);
+  $('round').textContent = `${round} / ${ROUNDS}`;
+  const s = seg_(round); if (s) s.classList.add('cur');
+  $('big').innerHTML = '';
+  if (mode === 'memory') {
+    state = 'preview'; $('act').textContent = '…'; redraw();
+    const sec = curStg().sec || 5;   // 覚える時間（ステージによっては3秒）
+    setTask(`${sec}秒で覚えよう`, MEM_TASK[shape] ? MEM_TASK[shape].see : '形・大きさ・場所');
+    runTimer(sec, () => { state = 'drawing'; redraw(); beginDraw(); });
+  } else { state = 'drawing'; redraw(); beginDraw(); }
+}
+// 画面の上の「やること」：大きな1行と、補足の小さな1行
+function setTask(main, sub){ $('big').innerHTML = ''; $('detail').innerHTML = `<b class="tmain">${main || ''}</b><span class="tsub">${sub || ''}</span>`; }
+// 線のステージの記憶版：お手本は左に出て、覚える時間が終わると隠れる（場所は採点しないので、描く場所には出さない）
+const MEM_TASK = {
+  len:  { see: '長さ', draw: ['覚えた長さで、線を1本引こう', '場所は自由'] },
+  line: { see: '傾き', draw: ['覚えた角度で、線を1本引こう', '長さと場所は自由'] },
+  ang:  { see: '開き', draw: ['覚えた開きで、線を2本引こう', '向きと長さは自由'] }
+};
+const curStg = () => typeof curStage === 'number' ? STAGES[curStage] : {};
+// ── 「順番に」のステージ：立体を、描く順に1か所ずつ赤く示す（線は solidLines が返す順の番号）──
+let stepI = 0;
+const STEP_PLAN = {
+  // 箱は手前の四角から組み立てる：枠 → 四角の場所を区切る（ここまで下書き）→ 手前の四角 → 奥へ向かう3本 → 奥の辺
+  cube:   [{ lines: [], g: ['outer'], draft: true, t: '下書きペンで、全体の枠を描こう', s: '立体がぴったり入る長方形。縦と横の比を見る（下書きは採点されない）' },
+    { lines: [], g: ['front'], draft: true, t: '下書きペンで、手前の四角の場所を区切ろう', s: '枠の中に、縦と横の線を1本ずつ。手前の四角が、枠のどこまでを占めるか' },
+    { lines: [0], draft: false, t: '本番ペンで、手前の四角を描こう', s: '区切った線に合わせて描く。ここが全体の基準になる' },
+    { lines: [1, 2, 3], t: '奥へ向かう線を、3本引こう', s: '四角の3つの角から。3本とも同じ角度・同じ長さで、枠の端まで' },
+    { lines: [4, 5], t: '奥の辺2本でつなごう', s: '手前の四角の辺と、それぞれ平行に' }],
+  hexp:   [{ lines: [0], t: '上の六角形を描こう', s: 'つぶれた六角形。向かい合う辺は平行' }, { lines: [1, 2, 3, 4], t: '縦の辺を4本、下ろそう', s: '見えている角から、まっすぐ下へ。4本とも同じ長さ' }, { lines: [5], t: '底の辺でつなごう', s: '上の六角形の手前の辺と、それぞれ平行に' }],
+  hut:    [{ lines: [0], t: '手前の壁と屋根を描こう', s: '四角の上に三角がのった五角形' }, { lines: [1], t: '横の壁と、屋根の奥を描こう', s: '奥へ向かう線は、どれも同じ角度・同じ長さ' }, { lines: [2], t: '軒の線を1本引こう', s: '壁と屋根の境目。ほかの奥行きの線と平行に' }],
+  lblock: [{ lines: [0], t: '手前のL字を描こう', s: '段の位置（横のどこで、縦のどこで折れるか）を見る' }, { lines: [1], t: '上の段の、上の面を描こう', s: '奥へ向かう2本は平行' }, { lines: [2], t: '段の面を描こう', s: '縦に下りて、横へ進み、手前へ戻る' }, { lines: [3], t: '横の面を描こう', s: '最後の奥行きの線と、縦の線' }]
+};
+// 角のある立体は、どれも下絵から始める：全体の枠 → 外側の輪郭（どちらも下書きペン・採点なし）→ 本番ペンで面を1つずつ
+for (const k of ['hexp', 'hut', 'lblock']) {
+  STEP_PLAN[k][0].draft = false; STEP_PLAN[k][0].t = '本番ペンで、' + STEP_PLAN[k][0].t;
+  STEP_PLAN[k].unshift(
+    { lines: [], g: ['outer'], draft: true, t: '下書きペンで、全体の枠を描こう', s: '立体がぴったり入る長方形。縦と横の比を見る（下書きは採点されない）' },
+    { lines: [], g: ['sil'], draft: true, t: '下書きペンで、外側の輪郭を取ろう', s: '輪郭の角が、枠の辺のどのあたりに触れるか。角をつないで、ざっくりでOK' });
+}
+STEP_PLAN.cuboid = STEP_PLAN.cube;
+// 円柱：補助線（下書きペン・採点なし）を先に引いてから、本番ペンで楕円と辺を描く
+STEP_PLAN.cyl = [
+  { lines: [], g: ['outer'], draft: true, t: '下書きペンで、全体の枠を描こう', s: '円柱がぴったり入る長方形。縦と横の比を見る（下書きは採点されない）' },
+  { lines: [], g: ['boxes', 'centres'], draft: true, t: '下書きペンで、楕円の枠と中心線を描こう', s: '上と下に、楕円が入る横長の長方形。それぞれのまん中に横線、全体のまん中に縦線' },
+  { lines: [0], draft: false, t: '本番ペンで、上の楕円を描こう', s: '枠の4辺のまん中（中心線の端）に触れるように、角を丸く通る' },
+  { lines: [1], draft: false, t: '両わきの線と、底のカーブを描こう', s: '線は楕円の左右の端から、まっすぐ下へ。底は、下の楕円の手前半分' }
+];
+const stepping = () => !!(curStg().steps && target && target.solid && STEP_PLAN[target.solid]);
+function showStep(){
+  const P = STEP_PLAN[target.solid], st = P[stepI];
+  setTask(`手順 ${stepI + 1}/${P.length}：${st.t}`, `お手本の<b style="color:var(--accent)">赤い線</b>が、今描くところ。${st.s}`);
+  $('act').textContent = stepI < P.length - 1 ? '次の手順' : '完了';
+  if (st.draft !== undefined) setDraft(st.draft);   // 補助線の手順は下書きペンに、清書の手順は本番ペンに切り替える
+  drawRef();
+}
+function beginDraw(){
+  $('act').textContent = '完了';
+  // 何をすればよいかは、画面の上に大きく出す（下の小さな文字だと、気づきにくく読みにくかった）
+  const oval = isOval(shape) ? '　一発で描かなくてOK。下書きペンも使えます' : '';
+  if (mode === 'memory' && MEM_TASK[shape]) setTask(...MEM_TASK[shape].draw);
+  else if (mode === 'trace') setTask(`${target.name}を、なぞろう`, 'うすい線から外れないように、端から端まで');
+  else if (mode === 'warm') setTask(`${target.name}を、なぞろう`, '手首ではなく腕を動かして、ゆっくり一気に。ペンを離すと次の線へ（採点なし）');
+  else if (NEW_HINT[shape]) setTask(...NEW_HINT[shape]());
+  else if (shape === 'line') setTask('同じ角度で、線を1本引こう', '長さと場所は自由');
+  else if (mode === 'memory') setTask('消えた場所に、そのまま描こう', '同じ形・同じ大きさで');
+  else if (hint === 'marks') setTask('4つの印を通るように、丸くつなごう', '印は、上下左右のいちばん端' + oval);
+  else if (mode === 'scale') setTask(`紙に合わせて、${target.k > 1 ? '拡大' : '縮小'}して描こう`, '紙に対して、同じ大きさ・同じ位置に');
+  else setTask(shape === 'trect' ? '同じ傾きの四角を描こう' : `同じ${SHAPE_NAME[shape]}を描こう`, (shape === 'circle' ? '同じ大きさで' : '同じ比率・同じ大きさで') + oval);
+  // 合格点に届かない問題が続いたときは、次の問題の説明の代わりに、うまく描くためのヒントを出す
+  if (pendingTip) {
+    $('detail').innerHTML = `<span class="tipTag">ヒント</span>${TIPS[pendingTip]}${demoBtn(pendingTip)}`;
+    retrigger($('detail'), 'in');
+    if (TIP_DRAFT.includes(pendingTip)) setTimeout(() => retrigger($('draftBtn'), 'nudge'), 200);   // 下書きペンのボタンを光らせる
+    pendingTip = null;
+  }
+  if (stepping()) { stepI = 0; showStep(); }
+  if (mode === 'warm') $('act').textContent = '次の線へ';   // ウォーミングアップは採点も制限時間もない
+  if (limit > 0 && mode !== 'warm') runTimer(limit, finish); else { cancelAnimationFrame(raf); $('timerBar').style.width = '100%'; }
+}
+// ── ヒント：どこでつまずいているかに合わせて、絵を描く人が実際に使うコツを伝える ──
+const TIPS = {
+  box:    '「下書きペン」を押して、先に横の長さと縦の長さを1本ずつ引いてみよう。長さが決まってから、本番ペンで四角にする。',
+  size:   '大きさがずれている。ペンをお手本の上にかざして「ペン先からここまで」と長さを測り、そのまま描く場所へ持ってきて比べてみよう。',
+  ratio:  '比率がずれている。「横は縦の何個分？」と数えてから描こう。「2個分とちょっと」のように言葉にすると写しやすい。',
+  round:  '下書きペンで十字（縦と横の線）を引き、上下左右の端に印をつけてから、本番ペンで丸くつなごう。',
+  angle:  '傾きは時計の針にたとえよう（「2時の方向」など）。ペンをお手本の線に重ねてかざし、傾きを保ったまま描く場所へ持ってくるのも有効。',
+  apex:   '頂点から真下に線を下ろすと、底辺のどこに落ちる？「左から3分の1」のように見てから、下書きペンで印をつけよう。',
+  place:  '場所は、四角の左上の角が「描く場所の端」からどのくらい離れているかで覚えよう。角を1つ決めると、ずれにくい。',
+  grid:   'マス目を数えよう。「左から1マス半、上から2マス」のように、角の場所を1つずつ紙に写す。',
+  paper:  '四角の辺が、紙の幅の何分の1かを見よう。「紙の半分より少し短い」のように、紙との比で大きさを決める。',
+  sil:    '中の線を見ないようにして、立体を「1枚の切り紙」だと思ってみよう。いちばん上・下・左・右に出ている角を探し、下書きペンで点を打ってから、本番ペンで順につなぐ。',
+  inner:  '中の線は、必ず輪郭のどこかの角から出ている。まず「出発する角」を決め、次に「どこへ向かうか」をお手本で確かめてから引こう。奥行きの線は、輪郭のななめの辺と平行になる。',
+  guide:  '補助線は、長さを比べるための線。まず「縦と横、どちらが長いか。何倍くらいか」を言葉にしてから引こう。枠の4辺は、立体のいちばん外に出ている所をかすめる。',
+  solid:  '立体は、いちばん手前の形から描こう。下書きペンで手前の面（四角や楕円）を取り、奥へ向かう線を1本だけ引いて角度と長さを決める。残りの線は、その1本と平行に。',
+  between: '形と形の「すき間」も、1つの形として見てみよう。先に下書きペンで、全体をかこむ大きな枠を軽く取り、その中にそれぞれの形の場所を決めてから、本番ペンで描く。',
+  corner: '線から描かずに、まず角の場所を決めよう。下書きペンで角に点を打ち、お手本と見比べて直してから、本番ペンで点をつなぐ。',
+  tilt:   '下書きペンで、まず長い辺1本の傾きだけを引こう。傾きが決まったら、そこから直角に短い辺をつける。',
+  moving: '動きを目で追いかけず、形だけを見よう。「お手本を見る → 目を離して描く」を短くくり返す。',
+  half:   '全体をぱっと見て、左右の長さが同じに見える所を探そう。印をつけたら、左右を見比べて、長いほうへ少し寄せる。3等分は、まず3分の1の見当をつけてから、残りを半分にして確かめる。',
+  time:   '時間が足りないときは、上の「制限時間」を「なし」にして、まずはゆっくり正確に描こう。',
+  draft:  'まだ本番の線がない。下書きペンで形を探したら、「本番ペン」を押して清書しよう。'
+};
+// ── 動くお手本：コツを文章ではなく、線が1本ずつ引かれていく様子で見せる ──
+// 録画した動画ではなく、手順（どの線を、どのペンで、どの順に引くか）を書いておき、その場で描いて見せる。
+// 座標は、左（お手本）・右（描く場所）それぞれの枠を 0〜1 とした値。
+const dLine = (a, b, n = 24) => Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]);
+const dPoly = (V, close = true) => { const P = close ? [...V, V[0]] : V; return P.slice(1).flatMap((b, i) => dLine(P[i], b)); };
+const dArc = (cx, cy, w, h, from = 0, to = 360, n = 72) => Array.from({ length: n + 1 }, (_, i) => { const t = (from + (to - from) * i / n) * Math.PI / 180; return [cx + w / 2 * Math.cos(t), cy + h / 2 * Math.sin(t)]; });
+const dRect = (cx, cy, w, h, ang = 0) => { const a = ang * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [cx + x * w / 2 * c - y * h / 2 * s, cy + x * w / 2 * s + y * h / 2 * c]); };
+// 手順の部品。style：draft = 下書きペン / ink = 本番ペン / hl = 注目する所（赤） / dash = 思い浮かべる線（赤の点線）
+const dS = (side, style, pts) => ({ t: 'stroke', side, style, pts });
+const dCap = text => ({ t: 'cap', text });
+const dCarry = (a, b) => ({ t: 'carry', a, b });                       // 測った長さを、左から右へ持ってくる
+const dTiles = (side, x, y, size, n) => ({ t: 'tiles', side, x, y, size, n });   // 「何個分」を数えるマス
+const DEMOS = (() => {
+  const tiltR = dRect(.5, .5, .56, .26, -25), triV = [[.22, .7], [.78, .7], [.388, .3]];
+  return {
+    box: { title: '四角：先に長さを決める', ref: dPoly(dRect(.5, .5, .56, .32)), steps: [
+      dCap('① お手本の「横の長さ」を見る'), dS('L', 'hl', dLine([.22, .66], [.78, .66])),
+      dCap('② 下書きペンで、同じ長さの横線を1本引く'), dS('R', 'draft', dLine([.22, .66], [.78, .66])),
+      dCap('③ お手本の「縦の長さ」を見る'), dS('L', 'hl', dLine([.22, .66], [.22, .34])),
+      dCap('④ 下書きペンで、同じ長さの縦線を1本引く'), dS('R', 'draft', dLine([.22, .66], [.22, .34])),
+      dCap('⑤ 長さが決まったら、本番ペンで四角にする'), dS('R', 'ink', dPoly(dRect(.5, .5, .56, .32)))] },
+    size: { title: '大きさ：ペンで測って持ってくる', ref: dPoly(dRect(.5, .5, .5, .36)), steps: [
+      dCap('① ペンをお手本にかざして、横の長さを測る'), dS('L', 'hl', dLine([.25, .68], [.75, .68])),
+      dCap('② その長さのまま、描く場所へ持ってくる'), dCarry([[.25, .68], [.75, .68]], [[.25, .68], [.75, .68]]), dS('R', 'draft', dLine([.25, .68], [.75, .68])),
+      dCap('③ 縦の長さも同じように測って、持ってくる'), dS('L', 'hl', dLine([.25, .68], [.25, .32])), dCarry([[.25, .68], [.25, .32]], [[.25, .68], [.25, .32]]), dS('R', 'draft', dLine([.25, .68], [.25, .32])),
+      dCap('④ 本番ペンで四角にする'), dS('R', 'ink', dPoly(dRect(.5, .5, .5, .36)))] },
+    ratio: { title: '比率：「何個分」を数える', ref: dPoly(dRect(.5, .5, .66, .22)), steps: [
+      dCap('① 短い辺（縦）を「1個分」とする'), dS('L', 'hl', dLine([.17, .61], [.17, .39])),
+      dCap('② 横に並べると何個分？ → 3個分'), dTiles('L', .17, .39, .22, 3),
+      dCap('③ 描く場所でも、縦1個分を決めて、横に3個分とる'), dS('R', 'draft', dLine([.17, .61], [.17, .39])), dTiles('R', .17, .39, .22, 3),
+      dCap('④ 「横は縦の3個分」になるように、本番ペンで描く'), dS('R', 'ink', dPoly(dRect(.5, .5, .66, .22)))] },
+    round: { title: '円・楕円：十字と4つの印', ref: dArc(.5, .5, .5, .5), steps: [
+      dCap('① 下書きペンで、十字（横と縦の線）を引く'), dS('R', 'draft', dLine([.18, .5], [.82, .5])), dS('R', 'draft', dLine([.5, .18], [.5, .82])),
+      dCap('② お手本の横幅と縦幅を見る'), dS('L', 'hl', dLine([.25, .5], [.75, .5])), dS('L', 'hl', dLine([.5, .25], [.5, .75])),
+      dCap('③ 十字の上に、上下左右の端の印をつける'),
+      dS('R', 'draft', dLine([.25, .46], [.25, .54], 6)), dS('R', 'draft', dLine([.75, .46], [.75, .54], 6)), dS('R', 'draft', dLine([.46, .25], [.54, .25], 6)), dS('R', 'draft', dLine([.46, .75], [.54, .75], 6)),
+      dCap('④ 本番ペンで、4つの印をなめらかにつなぐ'), dS('R', 'ink', dArc(.5, .5, .5, .5, -90, 270))] },
+    angle: { title: '線の傾き：水平からの開きを見る', ref: dLine([.254, .672], [.746, .328]), open: true, steps: [
+      dCap('① 線の下の端から、水平な線を思い浮かべる'), dS('L', 'dash', dLine([.254, .672], [.746, .672])),
+      dCap('② 水平からの「開き」を見る'), dS('L', 'hl', dArc(.254, .672, .44, .44, 0, -35, 18)),
+      dCap('③ 下書きペンで水平線を引く'), dS('R', 'draft', dLine([.254, .672], [.746, .672])),
+      dCap('④ 同じ開きになるように、本番ペンで線を引く'), dS('R', 'ink', dLine([.254, .672], [.746, .328])), dS('R', 'hl', dArc(.254, .672, .44, .44, 0, -35, 18))] },
+    apex: { title: '三角：頂点の真下を見る', ref: dPoly(triV), steps: [
+      dCap('① 頂点から真下に線を下ろすと、底辺のどこに落ちる？'), dS('L', 'dash', dLine([.388, .3], [.388, .7])),
+      dCap('② 「左から3分の1くらい」と見る'), dS('L', 'hl', dLine([.22, .7], [.388, .7])),
+      dCap('③ 下書きペンで底辺を引き、同じ所に印をつける'), dS('R', 'draft', dLine([.22, .7], [.78, .7])), dS('R', 'draft', dLine([.388, .74], [.388, .66], 6)),
+      dCap('④ 印から真上へ、高さの分だけ線を引く'), dS('R', 'draft', dLine([.388, .7], [.388, .3])),
+      dCap('⑤ 本番ペンで、3つの点を結ぶ'), dS('R', 'ink', dPoly(triV))] },
+    tilt: { title: '傾いた四角：長い辺1本から', ref: dPoly(tiltR), steps: [
+      dCap('① まず、長い辺1本の傾きだけを見る'), dS('L', 'hl', dLine(tiltR[3], tiltR[2])),
+      dCap('② 下書きペンで、その傾きの線を1本引く'), dS('R', 'draft', dLine(tiltR[3], tiltR[2])),
+      dCap('③ そこから直角に、短い辺を引く'), dS('R', 'draft', dLine(tiltR[3], tiltR[0])),
+      dCap('④ 2本を目安に、本番ペンで四角にする'), dS('R', 'ink', dPoly(tiltR))] }
+  };
+})();
+const demoBtn = k => DEMOS[k] ? `<button class="demoBtn" data-demo="${k}">▶ 動くお手本を見る</button>` : '';
+let demoRun = 0, demoKey = null;
+function runDemo(key){
+  const d = DEMOS[key], my = ++demoRun, c = $('demoC'), ctx = c.getContext('2d'), W = 720, H = 360, dp = window.devicePixelRatio || 1;
+  c.width = W * dp; c.height = H * dp;
+  $('demoTitle').textContent = d.title; $('demoCap').textContent = '';
+  const px = (side, p) => [(side === 'R' ? H : 0) + p[0] * H, p[1] * H];
+  const path = (side, pts, k = 1) => {            // 点の並びを、長さの k 割まで描く。描いた先端の位置を返す
+    let total = 0; const seg = [];
+    for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]); seg.push(l); total += l; }
+    let left = total * k, tip = px(side, pts[0]);
+    ctx.beginPath(); ctx.moveTo(...tip);
+    for (let i = 1; i < pts.length && left > 0; i++) {
+      const f = Math.min(1, left / (seg[i-1] || 1e-9)); left -= seg[i-1];
+      tip = px(side, [pts[i-1][0] + (pts[i][0] - pts[i-1][0]) * f, pts[i-1][1] + (pts[i][1] - pts[i-1][1]) * f]);
+      ctx.lineTo(...tip);
+    }
+    return tip;
+  };
+  const STYLE = { draft: ['--draft', 3.5, []], ink: ['--ink', 3.5, []], hl: ['--accent', 5, []], dash: ['--accent', 2.5, [7, 6]] };
+  const dot = p => { ctx.beginPath(); ctx.arc(p[0], p[1], 6, 0, Math.PI * 2); ctx.fillStyle = cssv('--gold'); ctx.fill(); };
+  const drawEl = (el, k) => {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (el.t === 'stroke') {
+      const [col, wd, dash] = STYLE[el.style];
+      ctx.setLineDash(dash); const tip = path(el.side, el.pts, k);
+      ctx.lineWidth = wd; ctx.strokeStyle = cssv(col); ctx.stroke(); ctx.setLineDash([]);
+      if (k < 1 && el.side === 'R') dot(tip);
+    } else if (el.t === 'carry') {
+      if (k >= 1) return;                          // 持ってきたら消える（そのあと下書きペンで同じ長さを引く）
+      const e = k < .5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k);
+      const a0 = px('L', el.a[0]), a1 = px('L', el.a[1]), b0 = px('R', el.b[0]), b1 = px('R', el.b[1]);
+      const p0 = [lerp(a0[0], b0[0], e), lerp(a0[1], b0[1], e)], p1 = [lerp(a1[0], b1[0], e), lerp(a1[1], b1[1], e)];
+      ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.lineWidth = 6; ctx.strokeStyle = cssv('--gold'); ctx.stroke();
+      dot(p0); dot(p1);
+    } else if (el.t === 'tiles') {
+      const n = Math.min(el.n, Math.floor(k * el.n + 1e-6) + (k >= 1 ? 0 : 1));
+      for (let i = 0; i < n; i++) {
+        const [x, y] = px(el.side, [el.x + i * el.size, el.y]), s = el.size * H;
+        ctx.strokeStyle = cssv('--accent'); ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.strokeRect(x, y, s, s); ctx.setLineDash([]);
+        ctx.fillStyle = cssv('--accent'); ctx.font = '700 20px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(i + 1, x + s / 2, y + s / 2);
+      }
+    }
+  };
+  const lenOf = pts => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+  const durOf = el => reduceMotion ? 1 : el.t === 'stroke' ? 450 + lenOf(el.pts) * 1000 : el.t === 'carry' ? 1300 : 500 * el.n;
+  const done = []; let i = 0, t0 = performance.now();
+  const frame = now => {
+    if (my !== demoRun) return;
+    while (i < d.steps.length && d.steps[i].t === 'cap') { $('demoCap').textContent = d.steps[i].text; i++; t0 = now + (done.length ? 350 : 0); }
+    ctx.setTransform(dp, 0, 0, dp, 0, 0); ctx.clearRect(0, 0, W, H);
+    // 右：描く場所（紙）
+    ctx.fillStyle = cssv('--panel'); ctx.strokeStyle = cssv('--line'); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.rect(H + 12, 12, H - 24, H - 24); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = cssv('--muted'); ctx.font = '13px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('お手本', H / 2, H - 20); ctx.fillText('描く場所', H * 1.5, H - 20);
+    // 左：お手本
+    path('L', d.ref); if (!d.open) { ctx.fillStyle = cssv('--fill'); ctx.fill(); }
+    ctx.lineWidth = 3; ctx.strokeStyle = cssv('--ink'); ctx.stroke();
+    done.forEach(el => drawEl(el, 1));
+    if (i < d.steps.length) {
+      const el = d.steps[i], dur = durOf(el), k = Math.max(0, Math.min(1, (now - t0) / dur));
+      if (now >= t0) drawEl(el, k);
+      if (now - t0 > dur + 400) { done.push(el); i++; t0 = now; }
+      requestAnimationFrame(frame);
+    }
+  };
+  requestAnimationFrame(frame);
+}
+function openDemo(key){
+  if (!DEMOS[key]) return;
+  demoKey = key;
+  if (state === 'drawing' && limit > 0) cancelAnimationFrame(raf);   // 見ている間は、制限時間を止める
+  $('demo').style.display = 'flex';
+  runDemo(key);
+}
+function closeDemo(){
+  demoRun++; $('demo').style.display = 'none';
+  if (state === 'drawing' && limit > 0) runTimer(limit, finish);     // 閉じたら、制限時間を最初から数え直す
+}
+const TIP_DRAFT = ['box', 'round', 'apex', 'tilt', 'corner', 'between', 'solid', 'sil'];   // 下書きペンを使うヒント
+let lowStreak = 0, pendingTip = null, tipTurn = 0;
+// 1問の結果から、いちばん効きそうなヒントを選ぶ
+function tipKey(r){
+  if (r.warm) return null;
+  if (r.kind) return { len: 'size', div: 'half', ang: 'angle', multi: 'between', solid: 'solid', sil: 'sil', inner: 'inner', guide: 'guide' }[r.kind];
+  if (r.miss) return r.draftOnly ? 'draft' : limit > 0 ? 'time' : null;
+  if (r.line) return 'angle';
+  if (r.apexErr !== undefined && Math.abs(r.apexErr) >= 0.08) return 'apex';
+  if (r.vtx && r.vtx.off >= 0.08) return 'corner';
+  if (r.ps !== undefined && r.ps < r.ds) return r.fixed ? 'place' : guide > 0 ? 'grid' : 'place';
+  if (r.ae !== undefined && Math.abs(r.ae) >= 5) return 'tilt';
+  if (isOval(shape) && r.fs < 75) return 'round';
+  if (target && target.pp && guide === 0) return 'paper';
+  return Math.abs(r.se) >= Math.abs(r.re) ? 'size' : 'ratio';
+}
+// 続けて出すときは、同じヒントのくり返しにならないよう、下書きペンや動くお手本のコツと交互にする
+function nextTip(r){
+  const k = tipKey(r);
+  if (!k) return null;
+  const alt = moveOn ? 'moving' : isOval(shape) ? 'round' : shape === 'rect' && !(target && target.pp) ? 'box' : null;
+  return (tipTurn++ % 2 === 1 && alt && (k === 'size' || k === 'ratio')) ? alt : k;
+}
+function evaluate(){
+  if (EVAL[target.shape]) {   // 線の章のステージは、それぞれ専用の採点をする
+    if (!inked().length) return { miss: true, score: 0, draftOnly: strokes.length > 0 };
+    return EVAL[target.shape](resample());
+  }
+  const pts = inked().flat();
+  if (pts.length < 4) return { miss: true, score: 0, draftOnly: strokes.length > 0 && !inked().length };
+  if (target.warm) {
+    // なぞり：うすい線からの距離だけで採点する。お手本が見えているぶん、許せる距離は形を写すときより狭い
+    const sp = resample(), over = lineGap(sp, target.pts), lack = lineGap(target.pts, sp), d = Math.max(over, lack);
+    // 厳しさ：線の長さに関係なく、線からの距離そのもので決める（iPad で、およそ 0.5ミリで96点、1ミリで86点、1.5ミリで77点、2ミリで69点、3ミリで55点）。
+    // 以前は線が長いほど許せる距離が広がる式で、横いっぱいの線は1ミリ以上ずれても90点近く出ていた。
+    const ds = Math.round(100 * Math.exp(-Math.max(0, d - LINE_FREE) / TRACE_TOL));
+    return { warm: true, name: target.name, score: ds, ds, d, over, lack, L: target.size };
+  }
+  if (target.shape === 'line') return evalLine(resample());
+  let x0=1e9, y0=1e9, x1=-1e9, y1=-1e9;
+  for (const p of pts) { x0=Math.min(x0,p.x); y0=Math.min(y0,p.y); x1=Math.max(x1,p.x); y1=Math.max(y1,p.y); }
+  if (x1 - x0 < 0.02 || y1 - y0 < 0.02) return { miss: true, score: 0 };
+  // 外枠（いちばん外の点）ではなく「4辺それぞれの真ん中の位置」で幅と高さを測る。
+  // 外枠で測ると、辺が少し傾いただけ・線が少しはみ出しただけで幅が広く出てしまうため。
+  const sp = resample();
+  const oval = isOval(target.shape), tilted = isTilted(target.shape);
+  // 円・楕円は、何本も重ねて探りながら描くのがふつう。重なった線の「真ん中の線」を取り出して、それを採点する
+  const contour = oval ? ovalContour(sp, fitOval(sp)) : null;
+  let dw, dh, cx, cy, sh, dAng = 0, apexErr;
+  if (tilted) {
+    // 傾いた四角：描いた四角の傾きを探し、まっすぐに戻してから、ふつうの四角と同じ方法で測る
+    const t = fitTilted(sp, target.ang, target.w / target.h);
+    dw = t.dw; dh = t.dh; cx = t.cx; cy = t.cy; sh = t.sh; dAng = t.ang;
+  } else {
+    const tri = target.shape === 'tri' || !!target.poly;   // 角で決まる形は、三角と同じ測り方をする
+    // 三角は、頂点が1点だけ外枠に触れる形なので、いちばん外の点で幅と高さを測る
+    const f = tri ? boxOf(sp) : oval ? (contour.length >= 8 ? boxOf(contour) : fitOval(sp)) : fitRect(sp, x0, y0, x1, y1);
+    x0 = f.x0; y0 = f.y0; x1 = f.x1; y1 = f.y1;
+    dw = x1 - x0; dh = y1 - y0; cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
+    sh = tri ? { fs: 100, cov: 1, dev: 0 } : oval ? ovalOf(contour.length >= 8 ? contour : sp, x0, y0, x1, y1, contour.length / OVAL_BINS) : shapeOf(sp, x0, y0, x1, y1);
+    if (target.shape === 'tri') {   // 頂点の左右の位置：いちばん上の点が、底辺の左端からどのくらいの所にあるか（0〜1）
+      const top = sp.reduce((a, p) => p.y < a.y ? p : a, sp[0]);
+      apexErr = (top.x - x0) / dw - target.apex;
+    }
+  }
+  // 「紙に合わせて描く」では、正解の大きさ ＝ お手本 × (紙 ÷ 見える範囲)
+  const gw = target.pp ? target.tw : target.w, gh = target.pp ? target.th : target.h;
+  const tr = gw / gh, dr = dw / dh;
+  const re = Math.log(dr / tr);                            // +: 横長に描きすぎ
+  const se = Math.log(Math.sqrt((dw * dh) / (gw * gh)));   // +: 大きすぎ
+  // 厳しさ：5%のずれで約85点、10%で約73点、15%で約63点、20%で約54点
+  const rs = Math.round(100 * Math.exp(-Math.abs(re) / 0.3));
+  const ss = Math.round(100 * Math.exp(-Math.abs(se) / 0.3));
+  const r = { re, se, rs, ss, tr, dr, dw, dh, we: Math.log(dw / gw), he: Math.log(dh / gh), fs: sh.fs, cov: sh.cov, dev: sh.dev, cx, cy, ang: dAng };
+  if (tilted) r.ae = dAng - target.ang;   // 傾きのずれ（度）。＋は時計回りに傾けすぎ
+  // ── 総合点は1つのものさしで決める：「正解の線から、描いた線がどれだけ離れているか」 ──
+  // 正解の形を、描いた形の中心に重ねる（結果画面の青い点線と同じ位置）。そこからの平均距離を点数にする。
+  // 比率・大きさ・形のどれがずれても距離は増えるので、3つを別々に採点して混ぜる必要がない。
+  // （上の rs / ss / fs は、どこがずれたかを言葉で伝えるためだけに残している）
+  if (apexErr !== undefined) r.apexErr = apexErr;
+  if (target.poly && target.corners.length) {
+    // 角のある形：正解のそれぞれの角から、描いた線までの距離を調べ、いちばんずれている角を伝える
+    let worst = { d: -1 };
+    for (const v of target.corners) {
+      const vx = cx + v[0] * gw, vy = cy + v[1] * gh;
+      let m = 1e9;
+      for (const p of sp) { const q = (p.x - vx) ** 2 + (p.y - vy) ** 2; if (q < m) m = q; }
+      if (Math.sqrt(m) > worst.d) worst = { d: Math.sqrt(m), name: cornerName(v) };
+    }
+    r.vtx = { name: worst.name, off: worst.d / ((gw + gh) / 2) };   // off：形の大きさに対する、角のずれの割合
+  }
+  const out = outline(target.shape, cx, cy, gw, gh, target.ang);
+  const d1 = lineGap(oval && contour.length >= 8 ? contour : sp, out);   // 描いた線 → 正解の線（はみ出し・ゆがみ）
+  const d2 = lineGap(out, sp);                                           // 正解の線 → 描いた線（描けていない部分）
+  r.d = Math.max(d1, d2);
+  // 許せる距離 ＝ 固定分 ＋ 形の大きさに比例する分。
+  //   固定分：手の震えは形の大きさに関係なく一定なので、小さい形が不利にならないようにする
+  //   比例分：目測のずれは形の大きさに比例するので、大きい形が不利にならないようにする
+  r.L = (gw + gh) / 2;
+  r.ds = Math.round(100 * Math.exp(-Math.max(0, r.d - LINE_FREE) / (LINE_FIX + LINE_PROP * r.L)));
+  let base = r.ds;
+  if (target.pp) {
+    // 「紙に合わせて描く」は位置も採点する：紙の中での場所のずれ（紙の横幅・縦幅に対する割合）。紙の5%ずれで約70点
+    r.px = (cx - target.tcx) / target.pp.w; r.py = (cy - target.tcy) / target.pp.h;
+    r.ps = Math.round(100 * Math.exp(-Math.hypot(r.px, r.py) / 0.15));
+    base = ((r.ds + r.ps) / 2 + Math.min(r.ds, r.ps)) / 2;   // 平均と低いほうの中間（片方だけ大きく外しても薄まらない）
+  }
+  if (target.fixed) {
+    // 記憶は「消えた場所にそのまま描く」ので、場所も採点する：描く場所の幅に対するずれ。2%で約85点、5%で約66点、10%で約43点
+    // （形と同じ厳しさで場所まで測ると、覚えた場所が数ミリずれただけで大きく下がるので、場所は別に、ゆるめに採点する）
+    r.px = cx - target.cx; r.py = cy - target.cy; r.fixed = true;
+    r.ps = Math.round(100 * Math.exp(-Math.hypot(r.px, r.py) / 0.12));
+    base = (r.ds + r.ps) / 2;
+  }
+  r.score = Math.round(base);
+  return r;
+}
+const LINE_FREE = 0.003, LINE_FIX = 0.006, LINE_PROP = 0.12;   // 単位は「描く場所の幅 = 1」。0.003 は iPad で約0.3ミリ
+// 斜めの線の採点：測るのは傾きだけ（長さと場所は問わない）。
+//   傾き：点の散らばりがいちばん長い向き。3度のずれで約85点、6度で約72点、12度で約51点
+//   まっすぐさ：線が曲がっていると、その分だけ点が下がる
+function evalLine(sp){
+  if (sp.length < 4) return { miss: true, score: 0 };
+  let mx = 0, my = 0;
+  for (const p of sp) { mx += p.x; my += p.y; }
+  mx /= sp.length; my /= sp.length;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (const p of sp) { const dx = p.x - mx, dy = p.y - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+  const a = 0.5 * Math.atan2(2 * sxy, sxx - syy), c = Math.cos(a), s = Math.sin(a);
+  let lo = 1e9, hi = -1e9, bend = 0;
+  for (const p of sp) { const dx = p.x - mx, dy = p.y - my, u = dx * c + dy * s; lo = Math.min(lo, u); hi = Math.max(hi, u); bend += Math.abs(-dx * s + dy * c); }
+  const len = hi - lo;
+  if (len < 0.05) return { miss: true, score: 0 };
+  const ang = a * 180 / Math.PI, dev = bend / sp.length / len;
+  const ae = ((ang - target.ang + 90) % 180 + 180) % 180 - 90;   // 線は180度回すと同じなので、−90〜90度の範囲でずれを測る
+  const score = Math.round(100 * Math.exp(-Math.abs(ae) / 18) * Math.exp(-Math.max(0, dev - 0.012) / 0.04));
+  return { line: true, score, ds: score, ae, ang, dev, cx: mx, cy: my, dw: len, dh: 0 };
+}
+// 正解の線の上に、細かい間隔で点を並べる
+function outline(shape, cx, cy, w, h, ang = 0){
+  const pts = [], STEP = 0.005;
+  if (shape === 'tri' || target.poly) {   // 角を直線で結んだ形（三角・ひし形・台形・平行四辺形など）
+    const V = target.poly ? target.poly.map(([x, y]) => [cx + x * w, cy + y * h])
+      : [[cx - w / 2, cy + h / 2], [cx + w / 2, cy + h / 2], [cx + (target.apex - .5) * w, cy - h / 2]];
+    V.forEach((a, i) => {
+      const b = V[(i + 1) % V.length], n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP));
+      for (let k = 0; k < n; k++) pts.push({ x: a[0] + (b[0] - a[0]) * k / n, y: a[1] + (b[1] - a[1]) * k / n });
+    });
+  } else if (!isOval(shape)) {
+    const x0 = cx - w / 2, y0 = cy - h / 2, nx = Math.max(2, Math.round(w / STEP)), ny = Math.max(2, Math.round(h / STEP));
+    for (let i = 0; i < nx; i++) { const x = x0 + w * i / nx; pts.push({ x, y: y0 }, { x: x + w / nx, y: y0 + h }); }
+    for (let i = 0; i < ny; i++) { const y = y0 + h * i / ny; pts.push({ x: x0 + w, y }, { x: x0, y: y + h / ny }); }
+  } else {
+    const n = Math.max(90, Math.round(Math.PI * (w + h) / 2 / STEP));
+    for (let i = 0; i < n; i++) { const t = 2 * Math.PI * i / n; pts.push({ x: cx + w / 2 * Math.cos(t), y: cy + h / 2 * Math.sin(t) }); }
+  }
+  return ang ? rotPts(pts, ang, cx, cy) : pts;
+}
+// 点の集まりを、(ox, oy) を中心に deg 度まわす（画面上で時計回りが＋）
+function rotPts(pts, deg, ox, oy){
+  const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return pts.map(p => ({ x: ox + (p.x - ox) * c - (p.y - oy) * s, y: oy + (p.x - ox) * s + (p.y - oy) * c }));
+}
+// 傾いた四角の測り方：−45〜45度を0.5度きざみで試し、「まっすぐに戻したとき、線がいちばん外枠の4辺に沿う角度」を
+// 描いた四角の傾きとする。その向きで、ふつうの四角と同じように幅・高さ・形を測る。
+function fitTilted(sp, tAng, tRatio){
+  const step = Math.max(1, Math.floor(sp.length / 300)), sub = sp.filter((_, i) => i % step === 0);
+  let best = { cost: 1e9, a: 0 };
+  for (let a = -45; a < 45; a += 0.5) {
+    const q = rotPts(sub, -a, 0.5, 0.5), b = boxOf(q);
+    let sum = 0;
+    for (const p of q) sum += Math.min(p.x - b.x0, b.x1 - p.x, p.y - b.y0, b.y1 - p.y);
+    const cost = sum / q.length / ((b.x1 - b.x0 + b.y1 - b.y0) / 2);
+    if (cost < best.cost) best = { cost, a };
+  }
+  const q = rotPts(sp, -best.a, 0.5, 0.5), b = boxOf(q), f = fitRect(q, b.x0, b.y0, b.x1, b.y1);
+  const sh = shapeOf(q, f.x0, f.y0, f.x1, f.y1);
+  let ang = best.a, dw = f.x1 - f.x0, dh = f.y1 - f.y0;
+  // 四角は90度回すと同じ形（幅と高さが入れ替わるだけ）なので、表し方が2通りある。
+  // 「傾きのずれ」と「縦横比のずれ」を合わせて、お手本に近いほうの表し方を選ぶ
+  const alt = ang > tAng ? ang - 90 : ang + 90;
+  const miss = (a, w, h) => Math.abs(a - tAng) / 45 + Math.abs(Math.log(w / h / tRatio));
+  if (miss(alt, dh, dw) < miss(ang, dw, dh)) { ang = alt; [dw, dh] = [dh, dw]; }
+  const c = rotPts([{ x: (f.x0 + f.x1) / 2, y: (f.y0 + f.y1) / 2 }], best.a, 0.5, 0.5)[0];
+  return { ang, dw, dh, cx: c.x, cy: c.y, sh };
+}
+// A の各点から、B のいちばん近い点までの距離を調べ、「平均」と「大きいほうから1割の位置の値」の中間を返す。
+// 平均だけだと、1辺だけ大きくずれた・1辺が欠けた、といった一部分のずれが薄まってしまうため。
+function lineGap(A, B){
+  if (!A.length || !B.length) return 1;
+  const ds = [];
+  let s = 0;
+  for (const a of A) {
+    let m = 1e9;
+    for (const b of B) { const dx = a.x - b.x, dy = a.y - b.y, q = dx * dx + dy * dy; if (q < m) m = q; }
+    const d = Math.sqrt(m); ds.push(d); s += d;
+  }
+  ds.sort((p, q) => p - q);
+  return (s / ds.length + ds[Math.min(ds.length - 1, Math.floor(ds.length * 0.9))]) / 2;
+}
+// 円・楕円の幅と高さ：左右・上下の端で測る。描き終わりのはみ出しに引っぱられないよう、端の1%の点は捨てる
+function fitOval(sp){
+  const xs = sp.map(p => p.x).sort((a, b) => a - b), ys = sp.map(p => p.y).sort((a, b) => a - b);
+  const lo = Math.floor(sp.length * 0.01), hi = Math.max(lo, Math.ceil(sp.length * 0.99) - 1);
+  return { x0: xs[lo], x1: xs[hi], y0: ys[lo], y1: ys[hi] };
+}
+// 円・楕円の形の採点：描いた線が、測った幅と高さの楕円にどれだけ沿っているか
+//   dev = 楕円からのずれの平均（半径に対する割合）… いびつ・角ばっている・傾いていると増える
+//   cov = 一周のうち、線がある角度の割合 … 線が閉じていないと減る
+const OVAL_BINS = 72;
+// 中心から見た角度を72等分し、それぞれの方向で「線までの距離の中央値」を取る → 重ね描きの真ん中を通る1本の輪郭になる
+function ovalContour(sp, f){
+  const a = (f.x1 - f.x0) / 2, b = (f.y1 - f.y0) / 2, cx = (f.x0 + f.x1) / 2, cy = (f.y0 + f.y1) / 2, N = OVAL_BINS;
+  if (a <= 0 || b <= 0) return [];
+  const bins = Array.from({ length: N }, () => []);
+  for (const p of sp) {
+    const u = (p.x - cx) / a, v = (p.y - cy) / b;
+    bins[Math.min(N - 1, Math.floor((Math.atan2(v, u) + Math.PI) / (2 * Math.PI) * N))].push(Math.hypot(u, v));
+  }
+  const out = [];
+  bins.forEach((rs, i) => {
+    if (!rs.length) return;
+    rs.sort((p, q) => p - q);
+    const r = rs[rs.length >> 1], t = -Math.PI + (i + .5) * 2 * Math.PI / N;
+    out.push({ x: cx + a * r * Math.cos(t), y: cy + b * r * Math.sin(t) });
+  });
+  return out;
+}
+function boxOf(pts){
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const p of pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+  return { x0, y0, x1, y1 };
+}
+function ovalOf(sp, x0, y0, x1, y1, covGiven){
+  const a = (x1 - x0) / 2, b = (y1 - y0) / 2, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, N = 72, seen = new Array(N).fill(0);
+  if (!sp.length || a <= 0 || b <= 0) return { fs: 0, cov: 0, dev: 1 };
+  let sum = 0;
+  for (const p of sp) {
+    const u = (p.x - cx) / a, v = (p.y - cy) / b;
+    sum += Math.abs(Math.hypot(u, v) - 1);
+    seen[Math.min(N - 1, Math.floor((Math.atan2(v, u) + Math.PI) / (2 * Math.PI) * N))] = 1;
+  }
+  const dev = sum / sp.length, cov = covGiven !== undefined ? covGiven : seen.reduce((s, v) => s + v, 0) / N;
+  const fs = Math.round(100 * Math.pow(cov, 1.5) * Math.exp(-Math.max(0, dev - 0.015) / 0.05));
+  return { fs, cov, dev };
+}
+// 線を一定間隔の点に直す（速く描いた所と遅く描いた所で点の密度が変わらないように）
+function resample(){
+  const STEP = 0.004, sp = [];
+  for (const s of inked()) {
+    sp.push(s[0]);   // 線の始まりの点（以前は1点だけの線でしか入れておらず、線が少しだけ短く測られていた）
+    for (let i = 1; i < s.length; i++) {
+      const a = s[i-1], b = s[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / STEP));
+      for (let k = 1; k <= n; k++) sp.push({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n });
+    }
+  }
+  return sp;
+}
+// 各点をいちばん近い辺（左・右・上・下）に振り分け、辺ごとの中央値をその辺の位置とする
+function fitRect(sp, x0, y0, x1, y1){
+  const g = { l: [], r: [], t: [], b: [] };
+  for (const p of sp) {
+    const d = [p.x - x0, x1 - p.x, p.y - y0, y1 - p.y], k = d.indexOf(Math.min(...d));
+    if (k === 0) g.l.push(p.x); else if (k === 1) g.r.push(p.x); else if (k === 2) g.t.push(p.y); else g.b.push(p.y);
+  }
+  const med = (a, fb) => { if (a.length < 5) return fb; a.sort((p, q) => p - q); return a[a.length >> 1]; };
+  let fx0 = med(g.l, x0), fx1 = med(g.r, x1), fy0 = med(g.t, y0), fy1 = med(g.b, y1);
+  if (fx1 - fx0 < 0.5 * (x1 - x0)) { fx0 = x0; fx1 = x1; }   // うまく測れない形は外枠に戻す
+  if (fy1 - fy0 < 0.5 * (y1 - y0)) { fy0 = y0; fy1 = y1; }
+  return { x0: fx0, y0: fy0, x1: fx1, y1: fy1 };
+}
+// 形の採点：描いた線が、測った長方形の4辺にどれだけ沿っているか
+//   dev = 線が辺から離れている平均距離（辺の平均の長さに対する割合）… 斜め・ぐにゃぐにゃで増える
+//   cov = 4辺のうち、近くに線がある部分の割合 … 辺が欠けている・角が切れていると減る
+function shapeOf(sp, x0, y0, x1, y1){
+  const dw = x1 - x0, dh = y1 - y0, m = Math.min(dw, dh);
+  if (!sp.length) return { fs: 0, cov: 0, dev: 1 };
+  let sum = 0;
+  for (const p of sp) {
+    const ox = Math.max(x0 - p.x, 0, p.x - x1), oy = Math.max(y0 - p.y, 0, p.y - y1);
+    sum += (ox || oy) ? Math.hypot(ox, oy) : Math.min(p.x - x0, x1 - p.x, p.y - y0, y1 - p.y);
+  }
+  const dev = sum / sp.length / ((dw + dh) / 2);
+  const tol = Math.max(0.02, 0.15 * m), tol2 = tol * tol;
+  let hit = 0, total = 0;
+  const probe = (x, y) => { total++; for (const p of sp) { const dx = p.x - x, dy = p.y - y; if (dx*dx + dy*dy <= tol2) { hit++; return; } } };
+  const nx = Math.max(8, Math.round(dw / 0.01)), ny = Math.max(8, Math.round(dh / 0.01));
+  for (let i = 0; i < nx; i++) { const x = x0 + dw * (i + .5) / nx; probe(x, y0); probe(x, y1); }
+  for (let i = 0; i < ny; i++) { const y = y0 + dh * (i + .5) / ny; probe(x0, y); probe(x1, y); }
+  const cov = hit / total;
+  const fs = Math.round(100 * Math.pow(cov, 1.5) * Math.exp(-Math.max(0, dev - 0.012) / 0.06));
+  return { fs, cov, dev };
+}
+// 1問ごとの評価は、星の基準と同じ点数で区切る：S = ★3つの点、A = ★2つの点、B = 合格点、C = それ未満
+const rank = s => s >= STAR[2] ? 'S' : s >= STAR[1] ? 'A' : s >= STAR[0] ? 'B' : 'C';
+const sidePct = e => Math.round((Math.exp(e) - 1) * 100);
+// 「ぴったり」と言うのは、ずれが2%未満のときだけ
+const sideMsg = e => { const p = sidePct(e); return Math.abs(p) < 2 ? '<span class="ok">ぴったり</span>' : `<span class="ng">${Math.abs(p)}% ${p > 0 ? '長い' : '短い'}</span>`; };
+const fmtRatio =r => r >= 1 ? `${r.toFixed(2)} : 1` : `1 : ${(1 / r).toFixed(2)}`;
+function finish(){
+  if (state !== 'drawing') return;
+  cancelAnimationFrame(raf); $('timerBar').style.width = '0';
+  if (cur) clearTimeout(cur.quiet);
+  cur = null; scratchStop(); state = 'result';
+  if (stepping()) drawRef();   // 「順番に」の赤い案内を消して、ふつうのお手本に戻す
+  const tok = seq;
+  last = evaluate(); last.tLog = Math.log(target.w / target.h); last.tAng = target.ang; results.push(last);
+  $('act').textContent = round >= ROUNDS ? '結果を見る' : '次へ';
+  // 合格点に届かない問題が2問続くたびに、次の問題でヒントを出す
+  lowStreak = last.score < PASS ? lowStreak + 1 : 0;
+  pendingTip = lowStreak >= 2 && lowStreak % 2 === 0 ? nextTip(last) : null;
+  if (last.miss) {
+    { const v = resultVoice(0, 0); setTimeout(() => sayList([v], tok), 400); }   // 描けなかったときも励ます
+    combo = 0; $('comboHud').textContent = '';
+    redraw(); missSound(); retrigger($('cwrap'), 'shake'); markProg(round, 'rX');
+    $('big').innerHTML = '0'; $('detail').innerHTML = last.draftOnly ? '<span class="ng">下書きの線しかありません。「本番ペン」に切り替えて描こう</span>' : '<span class="ng">時間切れ / 描けていません</span>';
+    return;
+  }
+  const rk = rank(last.score);
+  combo = last.score >= PASS ? combo + 1 : 0;   // コンボは、合格点（B 以上）が続いた数 maxCombo = Math.max(maxCombo, combo);
+  last.xp = Math.round(last.score / 10) + (combo >= 2 ? combo : 0);
+  sessionXP += last.xp;
+  markProg(round, 'r' + rk);
+  $('detail').innerHTML = '';
+
+  // ① 正解が重なる → ② 点数カウントアップ → ③ スタンプ・コンボ・XP
+  // ウォーミングアップはテンポよく：演出を短くして、結果を少し見せたら自動で次の線へ進む（「次へ」を押さなくてよい）
+  const fast = false;   // なぞりも、ほかのステージと同じ速さで結果を見せ、「次へ」を押すまで待つ（自動では進まない）
+  whoosh(); animOverlay(fast ? 150 : 450, tok);
+  later(fast ? 0 : 450, () => countUp($('big'), last.score, fast ? 250 : 550,
+    (n, done) => done ? `${n}<span class="rank" style="color:${rankColor(rk)}">${rk}</span>` : `${n}`, tok), tok);
+  if (fast) setTimeout(() => { if (tok === seq && state === 'result') nextRound(); }, 1500);
+  later(fast ? 300 : 1050, () => {
+    const st = $('stamp'); st.textContent = rk; st.style.color = rankColor(rk); retrigger(st, 'show');
+    thump(); rankSound(rk);
+    if (rk === 'S') { const [x, y] = centerOf(drawC); confetti(90, x, y); }
+    if (combo >= 2) { const cp = $('comboPop'); cp.textContent = `${combo}コンボ！`; retrigger(cp, 'show'); setTimeout(() => comboSound(combo), 120); }
+    // 合格ならコンボの声、だめなら励ましの声
+    { const v = resultVoice(last.score, combo); setTimeout(() => sayList([v], tok), 350); }
+    $('comboHud').textContent = combo >= 2 ? `${combo}コンボ中` : '';
+    const b = $('big').getBoundingClientRect(), ir = $('info').getBoundingClientRect();
+    floatText($('info'), `+${last.xp} XP`, b.left - ir.left + 6, b.top - ir.top - 18);
+    if (last.kind) { $('detail').innerHTML = last.detail; retrigger($('detail'), 'in'); return; }   // 線の章：採点のときに作った説明をそのまま出す
+    if (last.warm) {   // なぞり：線からのずれと、はみ出し・なぞり残しのどちらが多いかを伝える
+      const tip = last.d <= LINE_FREE * 2 ? '<span class="ok">ぴったり線の上！</span>'
+        : last.over > last.lack * 1.3 ? '<span class="ng">線からのはみ出し・ふらつきが多い</span>'
+        : last.lack > last.over * 1.3 ? '<span class="ng">なぞり残しがある（線の端まで描こう）</span>' : '<span class="ng">全体に少しずれている</span>';
+      $('detail').innerHTML = `${target.name}　線のずれ：<span style="color:var(--target)">青の点線</span>から平均 <b>${(last.d / last.L * 100).toFixed(1)}%</b>（線の長さに対して）<br>${tip}`;
+      retrigger($('detail'), 'in');
+      return;
+    }
+    if (last.line) {   // 斜めの線：傾きのずれと、まっすぐさを伝える
+      const deg = Math.round(Math.abs(last.ae));
+      const am = deg < 2 ? '<span class="ok">ぴったり！</span>' : `<span class="ng">${last.ae > 0 ? '時計回り' : '反時計回り'}に ${deg}° ずれ</span>`;
+      const sm = last.dev <= 0.012 ? '<span class="ok">まっすぐ！</span>' : '<span class="ng">線が曲がっている</span>';
+      $('detail').innerHTML = `傾き：${am}　<span style="color:var(--target)">青の点線</span> = 正解の傾き<br>まっすぐさ：${sm}`;
+      retrigger($('detail'), 'in');
+      return;
+    }
+    // 「横長すぎ」だけでは、横が長いのか縦が短いのか分からないので、横と縦を別々に伝える
+    const ratioMsg = Math.abs(last.re) < 0.02 ? '<span class="ok">ぴったり！</span>' : '';
+    const tl = last.ae !== undefined;   // 傾いた四角：辺は「横向きに近い辺」「縦向きに近い辺」で呼ぶ
+    const side = isOval(shape) ? 'の幅' : 'の辺';
+    const sizeMsg = `${tl ? '横向き' + side : '横'}：${sideMsg(last.we)}　${tl ? '縦向き' + side : '縦'}：${sideMsg(last.he)}`;
+    const angDeg = Math.round(Math.abs(last.ae || 0));
+    const angMsg = !tl ? '' : `傾き：` + (angDeg < 2 ? '<span class="ok">ぴったり</span>' : `<span class="ng">${last.ae > 0 ? '時計回り' : '反時計回り'}に ${angDeg}° ずれ</span>`) + '　';
+    const apx = Math.round((last.apexErr || 0) * 100);
+    const shapeMsg = last.vtx ? (last.vtx.off < 0.06 ? '<span class="ok">角の位置ぴったり！</span>' : `<span class="ng">${last.vtx.name}の角がずれている</span>`)
+      : last.apexErr !== undefined ? (Math.abs(apx) < 4 ? '<span class="ok">頂点の位置ぴったり！</span>' : `<span class="ng">頂点が${apx > 0 ? '右' : '左'}に ${Math.abs(apx)}% ずれ</span>`)
+      : last.fs >= 85 ? `<span class="ok">きれいな${SHAPE_NAME[shape]}！</span>`
+      : !isOval(shape) ? (last.cov < 0.85 ? '<span class="ng">辺や角が欠けている</span>' : '<span class="ng">辺が斜め・ゆがんでいる</span>')
+      : (last.cov < 0.85 ? '<span class="ng">線が閉じていない</span>' : '<span class="ng">いびつ・角ばっている・傾いている</span>');
+    let posLine = '';
+    if (last.px !== undefined) {   // 紙に合わせる・記憶：場所のずれも伝える
+      const dx = Math.round(last.px * 100), dy = Math.round(last.py * 100), parts = [];
+      if (Math.abs(dx) >= 2) parts.push(`${dx > 0 ? '右' : '左'}に ${Math.abs(dx)}%`);
+      if (Math.abs(dy) >= 2) parts.push(`${dy > 0 ? '下' : '上'}に ${Math.abs(dy)}%`);
+      posLine = `位置${last.ps !== undefined ? ' ' + last.ps + '点' : ''}：` + (parts.length ? `<span class="ng">${parts.join('・')} ずれ</span>（${last.fixed ? '描く場所' : '紙'}の大きさに対して）` : '<span class="ok">ぴったり！</span>') + '<br>';
+    }
+    // 点数は「正解の線（青の点線）からの平均距離」だけで決まる。下の行は、どこがずれたかの内訳
+    const off = (last.d / last.L * 100).toFixed(1);
+    $('detail').innerHTML = posLine +
+      `線のずれ${last.ps !== undefined ? ' ' + last.ds + '点' : ''}：<span style="color:var(--target)">青の点線</span>（正解）から平均 <b>${off}%</b>（形の大きさに対して）<br>` +
+      `内訳　${angMsg}${sizeMsg}　比率 ${fmtRatio(last.tr)} → ${fmtRatio(last.dr)} ${ratioMsg}` + (target.poly && !last.vtx ? '' : `　形：${shapeMsg}`);   // 角のない曲線の形は、形の欄を出さない
+    retrigger($('detail'), 'in');
+  }, tok);
+}
+
+// ---------- summary ----------
+const MOUTH = { S: 'M27 47 Q40 64 53 47 Z', A: 'M29 49 Q40 61 51 49', B: 'M31 51 Q40 56 49 51', C: 'M32 52 L48 52' };
+const SAY = {
+  S: 'すごい！プロの目になってきたね！',
+  A: 'いい感じ！この調子でいこう！',
+  B: 'だんだん合ってきてるよ。もう一回やってみよう',
+  C: 'まずは慣れから。続ければ必ず伸びるよ！'
+};
+// ── ステージ一覧 ──
+function renderHome(){
+  const firstOpen = STAGES.findIndex((s, i) => unlocked(i) && !stageDone(i));   // 次に挑戦するステージ
+  const wi = warmInfo();
+  $('stages').innerHTML = STAGES.map((s, i) => {
+    const b = s.warm ? 0 : stageBest(s.id), open = unlocked(i), st = stageStars(i);
+    // ウォーミングアップは点数の代わりに、連続日数と「今日やったか」を出す
+    const note = s.warm ? (wi.streak ? `連続 ${wi.streak}日` + (wi.doneToday ? '・今日は完了' : '・今日はまだ') : wi.best ? '今日からまた続けよう' : 'まだ遊んでいません')
+      : b ? '最高 ' + b + '点' : 'まだ遊んでいません';
+    // 章の最初のステージの前に、章の見出しを入れる
+    const head = s.ch ? (i ? '</div>' : '') + `<h3 class="chap">${s.ch}</h3><div class="sgrid">` : '';
+    return head + `<button class="stg${stageDone(i) ? ' cleared' : ''}${i === firstOpen ? ' next' : ''}" data-i="${i}"${open ? '' : ' disabled'}>` +
+      `<span class="no">ステージ ${i + 1}</span><span class="nm">${s.name}</span><span class="sub">${s.sub}</span>` +
+      (open ? `<span class="st">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span><span class="bs">${note}</span>`
+            : `<span class="lock">${STAGES[i - 1].warm ? 'ウォーミングアップをやると開く' : '前のステージ ' + PASS + '点で開く'}</span>`) + `</button>`;
+  }).join('') + '</div>';
+  $('unlockAll').checked = unlockAll;
+  $('demoList').innerHTML = Object.keys(DEMOS).map(k => `<button class="demoBtn" data-demo="${k}" style="margin:0">▶ ${DEMOS[k].title}</button>`).join('');
+  $('homeLead').innerHTML = `10問（第7・8章は5問）の平均が <b>${PASS}点以上</b>で、次のステージが開きます。★は ${STAR.join('点・')}点 で1つずつ。`;
+  showLevel();
+}
+function showHome(){
+  seq++; cancelAnimationFrame(raf); if (cur) { cur = null; scratchStop(); }
+  voiceStop();
+  state = 'idle';
+  $('summary').style.display = 'none';
+  renderHome();
+  $('home').style.display = 'flex';
+}
+function playStage(i){
+  if (!unlocked(i)) return;
+  if (STAGES[i].warm) return playWarm();
+  curStage = i;
+  const s = STAGES[i];
+  $('shape').value = s.shape || 'rect'; $('mode').value = s.mode || 'look'; $('move').value = s.move ? '1' : '0';
+  $('hint').value = s.hint || 'none'; $('guide').value = String(s.guide === undefined ? 4 : s.guide);
+  $('home').style.display = 'none';
+  showBest(); startGame();
+}
+function playWarm(){
+  curStage = 'warm'; $('mode').value = 'warm';
+  $('home').style.display = 'none';
+  showBest(); startGame();
+}
+function showSummary(){
+  state = 'summary'; cancelAnimationFrame(raf);
+  const tok = seq;
+  const avg = Math.round(results.reduce((a, r) => a + r.score, 0) / results.length);
+  const rk = rank(avg);
+  const ok = results.filter(r => !r.miss);
+  const items = [];
+  const best = getBest();
+  // このステージで初めて合格点を取ったら、次のステージが開く
+  const isStage = typeof curStage === 'number', next = isStage && curStage + 1 < STAGES.length ? curStage + 1 : -1;
+  const nextWasOpen = next >= 0 && unlocked(next);
+  if (avg > best) { save(bestKey(), avg); items.push('<span class="ok">自己ベスト更新！</span>'); }
+  else if (best) items.push(`自己ベスト：${best}点`);
+  const opened = next >= 0 && !nextWasOpen && unlocked(next);
+  // 不合格のときは、点が低かった問題にいちばん多かったつまずきから、次に試すことを1つ伝える
+  if (isStage && avg < PASS) {
+    const cnt = {};
+    results.forEach(r => { if (r.score < PASS) { const k = tipKey(r); if (k) cnt[k] = (cnt[k] || 0) + 1; } });
+    const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+    if (top) items.unshift(`<b>次はこうしてみよう：</b>${TIPS[top]}${demoBtn(top)}`);
+  }
+  if (maxCombo >= 2) items.push(`最大コンボ：<b>${maxCombo}</b>`);
+  if (ok.length && ok[0].warm) {
+    const mo = ok.reduce((a, r) => a + r.over, 0) / ok.length, ml = ok.reduce((a, r) => a + r.lack, 0) / ok.length;
+    const worst = ok.map(r => ({ s: r.score, n: r.name })).sort((a, b) => a.s - b.s)[0];
+    items.push(`いちばん苦手：<b>${worst.n}</b>（${worst.s}点）`);
+    items.push(Math.max(mo, ml) <= LINE_FREE * 2 ? 'ほぼ線の上を<span class="ok">正確</span>になぞれています'
+      : mo > ml * 1.3 ? '線からの<b>はみ出し・ふらつき</b>が多め。もう少しゆっくり' : ml > mo * 1.3 ? '<b>なぞり残し</b>が多め。線の端から端まで描こう' : 'はみ出しとなぞり残しの<span class="ok">偏りなし</span>');
+  } else if (ok.length && ok[0].kind) {
+    // 線の章：ずれが、どちら向きにかたよっているかを伝える
+    const m = ok.reduce((a, r) => a + r.bias, 0) / ok.length, k = ok[0].kind;
+    if (k === 'inner') { /* 中の線：向きのかたよりは出さない */ }
+    else if (k === 'solid' || k === 'sil' || k === 'guide') { const q = sidePct(m); items.push(Math.abs(q) < 3 ? '大きさのクセ：<span class="ok">偏りなし</span>' : `大きさのクセ：平均 <b>${Math.abs(q)}% ${q > 0 ? '大きく' : '小さく'}</b>描きがち`); }
+    else if (k === 'multi') { const q = sidePct(m); items.push(Math.abs(q) < 3 ? '形どうしの間隔：<span class="ok">偏りなし</span>' : `形どうしの間隔：平均 <b>${Math.abs(q)}% ${q > 0 ? '広く' : 'せまく'}</b>とりがち`); }
+    else if (k === 'len') { const q = sidePct(m); items.push(Math.abs(q) < 3 ? '長さのクセ：<span class="ok">偏りなし</span>' : `長さのクセ：平均 <b>${Math.abs(q)}% ${q > 0 ? '長く' : '短く'}</b>引きがち`); }
+    else if (k === 'div') { const q = Math.round(m * 100); items.push(Math.abs(q) < 1 ? '印のクセ：<span class="ok">偏りなし</span>' : `印のクセ：平均 <b>${Math.abs(q)}%</b>、<b>${q > 0 ? '右（下）' : '左（上）'}</b>に寄りがち`); }
+    else { const q = Math.round(m); items.push(Math.abs(q) < 2 ? '開きのクセ：<span class="ok">偏りなし</span>' : `開きのクセ：平均 <b>${Math.abs(q)}° ${q > 0 ? '広く' : '狭く'}</b>描きがち`); }
+  } else if (ok.length && ok[0].line) {
+    const mAe = ok.reduce((a, r) => a + r.ae, 0) / ok.length, mAbs = ok.reduce((a, r) => a + Math.abs(r.ae), 0) / ok.length;
+    items.push(`傾きのずれ：平均 <b>${mAbs.toFixed(1)}°</b>` + (Math.abs(mAe) >= 2 ? `（<b>${mAe > 0 ? '時計回り' : '反時計回り'}</b>に傾けがち）` : '（偏りなし）'));
+    // 急な線（45度より立っている）と、ゆるい線で、ずれ方に差があるかを見る
+    const steep = [], flat = [];
+    results.forEach(r => { if (!r.miss) (Math.abs(r.tAng) > 45 ? steep : flat).push(Math.abs(r.ae)); });
+    const av = a => a.reduce((s, v) => s + v, 0) / a.length;
+    if (steep.length >= 2 && flat.length >= 2) items.push(av(steep) > av(flat) + 2 ? '<b>急な線</b>のほうが、ずれやすい' : av(flat) > av(steep) + 2 ? '<b>ゆるい線</b>のほうが、ずれやすい' : '急な線・ゆるい線の差は<span class="ok">なし</span>');
+    const bent = ok.filter(r => r.dev > 0.012).length;
+    items.push(bent ? `線が曲がった回：${bent}回` : 'まっすぐさ：<span class="ok">全部まっすぐ</span>');
+  } else if (ok.length) {
+    const mRe = ok.reduce((a, r) => a + r.re, 0) / ok.length;
+    const mSe = ok.reduce((a, r) => a + r.se, 0) / ok.length;
+    const sizePct = Math.round((Math.exp(mSe) - 1) * 100);
+    items.push(Math.abs(sizePct) < 5 ? '大きさの感覚：<span class="ok">正確</span>'
+      : `大きさのクセ：平均 <b>${Math.abs(sizePct)}% ${sizePct > 0 ? '大きく' : '小さく'}</b>描きがち`);
+    items.push(Math.abs(mRe) < 0.05 ? '比率のクセ：<span class="ok">偏りなし</span>'
+      : `比率のクセ：<b>${mRe > 0 ? '横長' : '縦長'}</b>に描きがち`);
+    const habit = (name, e) => { const p = sidePct(e); return Math.abs(p) < 4 ? `${name}の長さ：<span class="ok">正確</span>` : `${name}の長さ：平均 <b>${Math.abs(p)}% ${p > 0 ? '長く' : '短く'}</b>描きがち`; };
+    items.push(habit('横', ok.reduce((a, r) => a + r.we, 0) / ok.length));
+    items.push(habit('縦', ok.reduce((a, r) => a + r.he, 0) / ok.length));
+    if (ok[0].px !== undefined) {
+      const mx = Math.round(ok.reduce((a, r) => a + r.px, 0) / ok.length * 100), my = Math.round(ok.reduce((a, r) => a + r.py, 0) / ok.length * 100), parts = [];
+      if (Math.abs(mx) >= 2) parts.push(`${mx > 0 ? '右' : '左'}に ${Math.abs(mx)}%`);
+      if (Math.abs(my) >= 2) parts.push(`${my > 0 ? '下' : '上'}に ${Math.abs(my)}%`);
+      items.push(parts.length ? `位置のクセ：平均 <b>${parts.join('・')}</b> 寄りがち` : '位置のクセ：<span class="ok">偏りなし</span>');
+    }
+    if (ok[0].ae !== undefined) {
+      const mAe = ok.reduce((a, r) => a + r.ae, 0) / ok.length, mAbs = ok.reduce((a, r) => a + Math.abs(r.ae), 0) / ok.length;
+      items.push(`傾きのずれ：平均 <b>${mAbs.toFixed(1)}°</b>` + (Math.abs(mAe) >= 2 ? `（<b>${mAe > 0 ? '時計回り' : '反時計回り'}</b>に傾けがち）` : '（偏りなし）'));
+    }
+    const mFs = Math.round(ok.reduce((a, r) => a + r.fs, 0) / ok.length);
+    if (ok[0].vtx) {                     // 角で決まる形：どの位置の角が、いちばんよくずれたか
+      const cnt = {};
+      ok.forEach(r => { if (r.vtx.off >= 0.06) cnt[r.vtx.name] = (cnt[r.vtx.name] || 0) + 1; });
+      const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+      items.push(top ? `ずれやすい角：<b>${top}</b>（${cnt[top]}回）` : '角の位置：<span class="ok">どれも正確</span>');
+    } else if (ok[0].apexErr !== undefined) {   // 三角：頂点が左右どちらに寄りがちか
+      const ma = Math.round(ok.reduce((a, r) => a + r.apexErr, 0) / ok.length * 100);
+      items.push(Math.abs(ma) < 4 ? '頂点の位置：<span class="ok">偏りなし</span>' : `頂点の位置：平均 <b>${Math.abs(ma)}% ${ma > 0 ? '右' : '左'}</b>に寄りがち`);
+    } else if (!POLY[shape]) items.push(mFs >= 85 ? `${SHAPE_NAME[shape]}の形：<span class="ok">きれい</span>（平均 ${mFs}点）`
+      : `${SHAPE_NAME[shape]}の形：平均 <b>${mFs}点</b>。${!isOval(shape) ? '辺をまっすぐ、角を直角に' : 'なめらかに、左右・上下を対称に'}`);
+    const thin = ok.filter(r => Math.abs(r.tLog) > 0.5);
+    if (thin.length >= 2) {
+      const ex = thin.reduce((a, r) => a + r.re * Math.sign(r.tLog), 0) / thin.length;
+      const nm = SHAPE_NAME[shape];
+      if (ex > 0.05) items.push(`細長い${nm}を<b>さらに細長く</b>（大げさに）描きがち`);
+      else if (ex < -0.05) items.push(`細長い${nm}を<b>${!isOval(shape) ? '正方形' : '円'}寄り</b>に描きがち`);
+      else items.push(`細長い${nm}も<span class="ok">正確</span>に捉えられています`);
+    }
+  }
+  const miss = results.length - ok.length;
+  if (miss) items.push(`時間切れ・描けなかった回：${miss}回`);
+
+  totalXP += sessionXP; save('sqdraw-xp', totalXP); save(dayKey(), todayXP() + sessionXP);
+  $('mouth').setAttribute('d', MOUTH[rk]);
+  $('mouth').setAttribute('fill', rk === 'S' ? 'currentColor' : 'none');
+  $('say').textContent = opened ? '合格！新しいステージが開いたよ！' : SAY[rk];
+  $('sumScore').innerHTML = '0';
+  $('sumStamp').className = 'stamp';
+  const st = starsOf(avg);
+  $('stars').textContent = isStage ? '★'.repeat(st) + '☆'.repeat(3 - st) : '';
+  const um = $('unlockMsg'); um.className = '';
+  um.innerHTML = !isStage ? ''
+    : opened ? `<span class="ok">「${STAGES[next].name}」が開きました！</span>`
+    : avg < PASS ? `合格は ${PASS}点。<b>あと ${PASS - avg}点</b>${next >= 0 && !nextWasOpen ? 'で次のステージが開きます' : ''}`
+    : st < 3 ? `合格！ ★を増やすには <b>${STAR[st]}点</b>` : '<span class="ok">★3つ！完ぺき！</span>';
+  $('nextStage').style.display = next >= 0 && unlocked(next) ? '' : 'none';
+  $('xpGain').textContent = `+${sessionXP} XP（今日の練習 ${todayXP()} XP）`;
+  showLevel();
+  $('sumList').innerHTML = items.map(t => `<li>${t}</li>`).join('');
+  $('summary').style.display = 'flex';
+  retrigger($('summary').querySelector('.card'), 'pop');
+  retrigger($('mascot'), 'jump');
+  $('act').textContent = 'スタート'; $('comboHud').textContent = '';
+  showBest();
+
+  later(350, () => countUp($('sumScore'), avg, 800, n => `${n}<small>点</small>`, tok), tok);
+  later(1250, () => {
+    const st = $('sumStamp'); st.textContent = rk; st.style.color = rankColor(rk); retrigger(st, 'show');
+    thump(); rankSound(rk);
+    if (rk === 'S') { const [x, y] = centerOf(st); confetti(120, x, y); }
+  }, tok);
+  // 新しいステージが開いたときは、ファンファーレと紙吹雪で知らせる
+  if (opened) later(1800, () => {
+    retrigger($('unlockMsg'), 'show'); levelUpSound(); retrigger($('mascot'), 'jump');
+    const [x, y] = centerOf($('summary').querySelector('.card')); confetti(140, x, y);
+  }, tok);
+}
+function act(){
+  if (state === 'idle') showHome();
+  else if (state === 'summary') startGame();
+  else if (state === 'drawing' && mode === 'warm') { clearTimeout(warmT); warmNext(); }   // 「次の線へ」：なぞらずに飛ばしてもよい
+  else if (state === 'drawing' && stepping() && stepI < STEP_PLAN[target.solid].length - 1) { stepI++; showStep(); retrigger($('detail'), 'in'); }   // 「次の手順」
+  else if (state === 'drawing') {
+    // 下書きだけで「完了」を押したときは、0点にせず、本番ペンで描くよう知らせる
+    if (strokes.length && !inked().length) { $('detail').innerHTML = '<span class="ng">まだ下書きの線だけです。「本番ペン」を押して、清書しよう</span>'; return; }
+    finish();
+  }
+  else if (state === 'result') nextRound();
+}
+$('act').addEventListener('click', act);
+// 最後に描いた1本を消す（描いている間だけ使える）
+$('undo').addEventListener('click', () => { if (state !== 'drawing' || cur || !strokes.length) return; strokes.pop(); drawDraw(); $('undo').blur(); });
+// 「1本戻す」は描いている間だけ見せる
+setInterval(() => { const on = state === 'drawing'; for (const id of ['undo', 'penSeg']) if (($(id).style.display !== 'none') !== on) $(id).style.display = on ? '' : 'none'; }, 100);
+$('draftBtn').addEventListener('click', () => { if (state !== 'drawing' || cur) return; setDraft(true); $('draftBtn').blur(); });
+$('penInk').addEventListener('click', () => { if (state !== 'drawing' || cur) return; setDraft(false); $('penInk').blur(); });
+$('eraseBtn').addEventListener('click', () => { if (state !== 'drawing' || cur) return; setErase(); $('eraseBtn').blur(); });
+// 下書きペンの説明は、一度「OK」を押すか、下書きペンで線を引くまで出す
+let draftSeen = load('sqdraw-draft-seen', '0') === '1';
+function markDraftSeen(){ if (!draftSeen) { draftSeen = true; save('sqdraw-draft-seen', '1'); } $('penTip').style.display = 'none'; }
+$('penTipOk').addEventListener('click', e => { e.stopPropagation(); markDraftSeen(); });
+setInterval(() => { const show = !draftSeen && state === 'drawing' && mode !== 'warm' && mode !== 'trace'; $('penTip').style.display = show ? '' : 'none'; }, 200);
+$('again').addEventListener('click', startGame);
+$('toHome').addEventListener('click', showHome);
+$('homeBtn').addEventListener('click', () => { $('homeBtn').blur(); showHome(); });
+$('nextStage').addEventListener('click', () => { if (typeof curStage === 'number') playStage(curStage + 1); });
+$('stages').addEventListener('click', e => { const b = e.target.closest('.stg'); if (b && !b.disabled) playStage(+b.dataset.i); });
+// 「動くお手本を見る」ボタンは、ヒント・結果画面・ステージ一覧のどこにあっても同じ動き
+document.addEventListener('click', e => { const b = e.target.closest('.demoBtn'); if (b) { b.blur(); openDemo(b.dataset.demo); } });
+$('demoReplay').addEventListener('click', () => { if (demoKey) runDemo(demoKey); });
+$('demoClose').addEventListener('click', closeDemo);
+$('demo').addEventListener('click', e => { if (e.target === $('demo')) closeDemo(); });
+$('unlockAll').addEventListener('change', () => { unlockAll = $('unlockAll').checked; save('sqdraw-unlock-all', unlockAll ? '1' : '0'); renderHome(); });
+$('voice').addEventListener('click', () => { voiceOn = !voiceOn; save('sqdraw-voice', voiceOn ? '1' : '0'); showSnd(); $('voice').blur(); if (voiceOn) { audio(); loadVoices(); setTimeout(() => say('c2'), voiceBuf.c2 ? 0 : 800); } });   // ON にしたら、試しに1つ鳴らす
+$('snd').addEventListener('click', () => { soundOn = !soundOn; save('sqdraw-sound', soundOn ? '1' : '0'); showSnd(); if (soundOn) { audio(); tone(880, 0, .08, 'sine', .12); } $('snd').blur(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== ' ' && e.key !== 'Enter') return;
+  e.preventDefault();
+  if ($('demo').style.display === 'flex') closeDemo(); else act();
+});
+const showGuideSel = () => {
+  const m = $('mode').value, sc = m === 'scale', wm = m === 'warm';
+  $('guideLab').style.display = sc ? '' : 'none';
+  $('moveLab').style.display = sc || wm ? 'none' : '';
+  $('hintLab').style.display = hintApplies() ? '' : 'none';
+  $('shapeLab').style.display = wm ? 'none' : '';   // ウォーミングアップは、なぞる線の種類が決まっているので形は選ばない
+};
+// 制限時間を途中で変えたら、新しい設定で1問目からやり直す
+$('time').addEventListener('change', () => { $('time').blur(); if (state === 'preview' || state === 'drawing' || state === 'result') startGame(); });
+$('pen').value = penSound;
+$('pen').addEventListener('change', () => { penSound = $('pen').value; save('sqdraw-pen', penSound); $('pen').blur(); audio(); penPreview(); });
+window.addEventListener('resize', layout);
+buildProg(); showBest(); showSnd();
+layout();
+// 形の一覧（設定の入れ物）に、あとから足した形も入れておく。ここに無い名前は、ステージが選んでも反映されないため
+for (const k of [...Object.keys(POLY), ...Object.keys(GEN)]) if (![...$('shape').options].some(o => o.value === k)) $('shape').add(new Option(SHAPE_NAME[k] || k, k));
+showHome();
+</script>
+</body>
+</html>
